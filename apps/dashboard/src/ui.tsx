@@ -1,5 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { useProject } from './App';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /* ---------- icons (24px grid, 1.75 stroke) ---------- */
 const paths: Record<string, ReactNode> = {
@@ -35,6 +34,17 @@ const paths: Record<string, ReactNode> = {
   flag: <><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
   target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
+  flows: <><circle cx="5" cy="6" r="2.5" /><circle cx="19" cy="6" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M7.5 6h9M6.3 8.2l4.4 7.6M17.7 8.2l-4.4 7.6" /></>,
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
+  activity: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
+  logout: <><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 16l4-4-4-4M14 12H4" /></>,
+  chat: <path d="M4 5h16v11H9l-5 4V5z" />,
+  image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></>,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16" /></>,
+  edit: <><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="m13.5 6.5 4 4" /></>,
+  dots: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
 };
 export function Icon({ name, size = 16, className }: { name: keyof typeof paths | string; size?: number; className?: string }) {
   return (
@@ -62,8 +72,7 @@ export const sevOf = (rate: number): Sev => (rate >= 30 ? 'crit' : rate >= 15 ? 
 export const SEV_LABEL: Record<Sev, string> = { crit: 'High drop-off', warn: 'Watch', good: 'Healthy' };
 export const SEV_COLOR: Record<Sev, string> = { crit: 'var(--crit)', warn: '#E89B2C', good: '#3FB46B' };
 
-export function RangePicker() {
-  const { days, setDays } = useProject();
+export function RangePicker({ days, setDays }: { days: number; setDays: (d: number) => void }) {
   return (
     <div className="seg" role="group" aria-label="Date range">
       {[7, 30, 90].map((d) => <button key={d} className={days === d ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}
@@ -101,3 +110,71 @@ export const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
 
 /** Older notes stored the reason as "matched words: a, b". */
 export const fmtReason = (r: string | null) => (!r ? '' : r.startsWith('matched words:') ? `mentions “${r.slice(14).trim().split(/,\s*/).join('”, “')}”` : r);
+
+/* ---------- platforms ---------- */
+export const PLATFORM_LABEL: Record<string, string> = { all: 'All platforms', android: 'Android', ios: 'iOS', web: 'Web' };
+export const PLATFORM_ICON: Record<string, string> = { all: 'globe', android: 'phone', ios: 'phone', web: 'desktop' };
+export const PLATFORM_COLOR: Record<string, string> = { all: '#4F46E5', android: '#2F9E6B', ios: '#3B6FD9', web: '#B5562A' };
+
+/* ---------- people ---------- */
+const HUES = [234, 160, 18, 280, 200, 330, 45, 110];
+const hue = (id: string) => HUES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
+export function Avatar({ id, name, size = 28, ring }: { id: string; name: string; size?: number; ring?: boolean }) {
+  const h = hue(id);
+  return (
+    <span className={`av${ring ? ' ring' : ''}`} title={name} style={{ width: size, height: size, fontSize: size * 0.4, background: `hsl(${h} 70% 92%)`, color: `hsl(${h} 55% 32%)`, borderColor: ring ? `hsl(${h} 65% 50%)` : undefined }}>
+      {initials(name)}
+    </span>
+  );
+}
+export function Avatars({ people, size = 28, max = 5 }: { people: { id: string; name: string }[]; size?: number; max?: number }) {
+  if (!people.length) return null;
+  return (
+    <span className="avs" aria-label={`Here now: ${people.map((p) => p.name).join(', ')}`}>
+      {people.slice(0, max).map((p) => <Avatar key={p.id} id={p.id} name={p.name} size={size} ring />)}
+      {people.length > max && <span className="av more" style={{ width: size, height: size }}>+{people.length - max}</span>}
+    </span>
+  );
+}
+
+/* ---------- time ---------- */
+export function timeAgo(iso: string) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+export const fmtDay = (d: string | null) => (d ? new Date(d.slice(0, 10) + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
+export const fmtNum = (n: number) => (n >= 10000 ? `${Math.round(n / 1000)}k` : n.toLocaleString());
+
+/* ---------- modal ---------- */
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    ref.current?.querySelector<HTMLElement>('input,select,textarea,button:not(.x)')?.focus();
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`modal card${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+        <div className="card-h"><h2>{title}</h2><button className="btn ghost s x" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
+        <div className="card-b">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Empty({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+  return <div className="empty-art"><Icon name={icon} size={28} /><b>{title}</b>{children && <div className="t2 sm" style={{ maxWidth: 440 }}>{children}</div>}</div>;
+}
+
+export const readFile = (f: File, as: 'text' | 'dataUrl') => new Promise<string>((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error);
+  if (as === 'text') r.readAsText(f); else r.readAsDataURL(f);
+});

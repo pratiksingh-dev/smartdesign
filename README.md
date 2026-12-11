@@ -1,104 +1,75 @@
 # SmartDesign
 
-One place where designers see a screen together with its funnel numbers, user behaviour,
-user research, market research and the next design. Then they can measure whether the change worked.
+For product designers and PMs: every **flow** of your app (sign up, KYC, checkout…) as one page,
+with each step's **screen**, its **funnel numbers** from your analytics tool, the **research** about
+it, and the team's **ideas**, so you can see where people leave, why, and whether a fix worked.
+Several people work in it at once, like in Figma: live presence, comments with @mentions, an
+activity feed, and per-product roles.
 
 ```
-Your site + SDK ──events──▶ API ──▶ Postgres
-                             │
-                             ├─ screens (from URLs) + automatic screenshots
-                             ├─ funnels, exits, scroll depth, clicks, rage clicks
-                             ├─ research notes, matched to screens (a person confirms)
-                             ├─ Figma links and hypotheses per screen
-                             ▼
-                        Dashboard (screen workspace)
+Tableau view / CSV ──▶ funnel numbers per step, day and platform ─┐
+Screens (upload, Figma link) ─────────────────────────────────────┼─▶ Flow page ─▶ Step page
+Research notes (matched to a step, a person confirms) ────────────┤     live presence, comments,
+Ideas (idea → designing → shipped, before/after measured) ────────┘     @mentions, activity
 ```
 
-## What works today (v0.1, web only)
+## Version 1: what is in it
 
-| Area | Status |
+| Area | What it does |
 |---|---|
-| **Web SDK** (`packages/sdk`, 6 KB) | One script tag. Screen views (including single-page-app navigation), clicks with position, rage clicks, scroll depth, time on screen, JS errors, custom events. Batches over `sendBeacon`. Never records input values; `data-sd-mask` hides element text. |
-| **Database** | Postgres. Built in (PGlite) for local use with nothing to install; any Postgres server via `DATABASE_URL`. |
-| **Ingestion API** | `POST /api/v1/ingest`, validated against the shared event schema, drops duplicate events, scoped to a project key that can only write. |
-| **Screens** | URL → screen key (`/product/8812` → `/product/:id`), readable names, automatic mobile and desktop screenshots via headless Chromium. |
-| **Analytics** | Exit rate per screen and device, funnels (ordered visits), scroll reach, click heatmap points, top clicked and rage-clicked elements. |
-| **Research** | Add notes or import a CSV. Each note is matched to a screen from the words on it (screen name and button labels). Matches stay "suggested" until a person confirms. |
-| **Designs and iteration** | Link Figma frames to a screen and view them next to the live screen. Hypotheses go from idea → design → shipped, and once shipped the exit rate is compared for 14 days before and after. |
-| **Dashboard** | Screens list, screen workspace (screenshot + heatmap/scroll overlay, funnel, behaviour, research, designs, next iteration), funnels builder, research inbox, install page. |
-| **Change log** | Every relink, rename, funnel, design and hypothesis change is written to `change_log`. |
+| **Accounts and access** | Email and password. An organization has products (e.g. the Android app, the iOS app, the website, or one product with three platforms). Each product has its own members with a role: **viewer** (sees everything, comments), **editor** (also changes flows, screens, numbers, research, ideas), **admin** (also people, Tableau, settings). Organization owners and admins are admins of every product. Invites are links an admin copies and sends. |
+| **Flows** | A flow is a funnel: ordered steps. The home page shows every flow with a filmstrip of its screens, its conversion, the change from the previous period, and the step where most people leave. |
+| **Funnel numbers** | From **Tableau**: connect once with a personal access token (Settings), pick the view that holds the funnel, map its columns, and later press “Sync from Tableau”. Or from a **CSV** exported from Tableau or anything else. Long format (date, platform, step, users; Tableau’s “Measure Names / Measure Values” is recognised) or one column per step. Comma, tab or semicolon separated. |
+| **Flow page** | Journey with each step’s screen, users and the share who leave; comparison by platform (Android / iOS / web) with the outliers marked; daily conversion with markers on the days ideas shipped; where the numbers come from. |
+| **Step page** | The screen per platform (upload, or link the Figma frame), the step’s numbers, the research notes about it, ideas with a before/after result once shipped, and a discussion. |
+| **Research** | Add or import notes (CSV with a `text` column). SmartDesign suggests the step from the words in the note; a person confirms. |
+| **Live collaboration** | Everyone on the product sees changes as they happen (server-sent events), who else is looking at the same flow or step, comment threads with replies, resolve and @mentions, notifications, and an activity feed. |
+| **Demo** | The first setup can add a “Demo lending app” with 60 days of sample numbers, screens, research and a shipped idea. |
 
-## Run it locally
+Not in version 1, on purpose: our own SDK (the click-tracking SDK from v0.1 is still in `packages/sdk`
+and its API under `/api/v1`, for later), other analytics tools (Mixpanel, Amplitude…), email
+sending, single sign-on, billing.
 
-You only need **Node.js 20 or newer** (https://nodejs.org). No database or Docker to install:
-the API runs Postgres inside Node (PGlite) and keeps its data in `apps/api/data/`.
+## Run it on your computer
+
+You need **Node.js 20 or newer** (https://nodejs.org). Nothing else: the database runs inside
+Node (PGlite) and keeps its data in `apps/api/data/`.
 
 ```bash
 npm install
 npm start
 ```
 
-`npm start` builds the SDK, starts the API, the demo shop and the dashboard, downloads the
-screenshot browser the first time (~150 MB), loads 200 demo shopper sessions plus sample research,
-and opens http://localhost:5173. Press Ctrl+C to stop; your data is kept for next time.
+It opens http://localhost:5173. The first visit asks you to create the owner account; tick “demo
+product” to get sample data. Data stays between runs. To start again from nothing, stop it and
+delete `apps/api/data/`.
 
-| Address | What |
-|---|---|
-| http://localhost:5173 | Dashboard |
-| http://localhost:4000 | Demo shop with the SDK installed. Click around and your visits appear in the dashboard. |
-| http://localhost:8787 | API |
+## Put it online for a team
 
-The demo shop's Payment page has deliberate problems (a coupon button that does nothing, the Pay
-button far down on mobile, UPI hidden), so the dashboard has something real to find.
+It is one Docker container that serves the dashboard and the API. Keep `/data` on a persistent disk.
 
-Other commands:
+- **Render**: New → Blueprint → this repository (uses `render.yaml`; needs a paid instance for the disk).
+- **Any Docker host**: `docker build -t smartdesign . && docker run -p 8787:8787 -v smartdesign-data:/data smartdesign`
+- **Own Postgres instead of the built-in database**: set `DATABASE_URL`.
 
-```bash
-npm run demo-data -- 100      # add 100 more demo sessions (no browser needed)
-npm run simulate -- 50        # 50 sessions driven by a real headless browser
-npm test                      # unit tests
-```
+Serve it over HTTPS (Render does this). The login cookie is marked `Secure` in the container
+(`COOKIE_SECURE=1`); set `COOKIE_SECURE=0` only for a plain-HTTP test on your own network.
 
-To start over with empty data, stop it and delete `apps/api/data/`.
+## Connect Tableau
 
-**Using your own Postgres instead** (for production or bigger data): set `DATABASE_URL` in `.env`
-(copy `.env.example`), for example after `docker compose up -d`.
+1. In Tableau: your avatar → My Account Settings → Personal Access Tokens → create one. Use an account that can see the funnel views.
+2. In SmartDesign: Settings → Tableau → server URL (e.g. `https://prod-apsoutheast-a.online.tableau.com`), site (the name after `/site/` in Tableau URLs, empty for Default), token name and secret → **Test and connect**.
+3. On a flow: **Add numbers** → Tableau view → pick the view → check the columns → **Import**. Next time: **Sync from Tableau**.
 
-## Install on a real site
+The view should have one row per step, day and platform (or one column per step). The token is
+read-only in use: SmartDesign only signs in, lists views and downloads view data.
 
-Install page in the dashboard, or:
-
-```html
-<script src="https://YOUR_API/sdk/sd.js" data-project-key="pk_..." data-endpoint="https://YOUR_API" defer></script>
-```
-
-```js
-SmartDesign.screen('checkout_payment');               // name a screen explicitly (SPAs)
-SmartDesign.track('coupon_applied', { valid: false });  // custom event
-```
-
-For screenshots, the API must be able to open the site's pages. Pages behind a login aren't captured yet.
-
-## Layout
+## Project layout
 
 ```
-packages/event-schema   shared event contract (SDK and API)
-packages/sdk            web SDK, built to dist/sd.js
-apps/api                Fastify + Postgres: ingestion, analytics, research, screenshots
-apps/dashboard          React + Vite
-apps/demo-shop          fake shop for local testing
-scripts/                npm start, demo data, browser simulator, sample research
+apps/api         Fastify API. v2 = flows, auth, Tableau, collaboration (src/v2.ts); v1 = SDK ingestion (src/server.ts)
+apps/dashboard   React dashboard (Vite)
+packages/sdk     Web SDK from v0.1 (not used by version 1)
 ```
 
-Tests: `npm test` (screen keys, funnels, research matching, CSV parsing).
-
-## Not built yet (next steps)
-
-1. **Login and permissions.** The dashboard API has no authentication yet: run it locally only.
-2. **Session replay** (rrweb) and links from a heatmap spot to the sessions behind it.
-3. **AI summaries and better research matching** (Claude API) on top of the rule-based matching.
-4. **Screenshots for logged-in pages**: capture DOM snapshots from the SDK instead of revisiting URLs.
-5. **Goal screens** set by the user (now guessed from words like "confirm").
-6. **Imports** from GA4 / Mixpanel / Amplitude, Figma API thumbnails, Jira export.
-7. **Scale**: partition `events` by month, then consider ClickHouse; move screenshots to S3/R2.
-8. **Mobile SDKs** (Android first) using the same event schema.
+Checks: `npm run typecheck`, `npm test`.

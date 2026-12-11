@@ -1,59 +1,78 @@
-export const API = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8787';
+/** Calls the SmartDesign API on the same origin (Vite proxies /api in development). */
+export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
 
-async function req<T>(method: string, path: string, body?: unknown, contentType = 'application/json'): Promise<T> {
-  const res = await fetch(API + path, {
-    method,
-    headers: body === undefined ? undefined : { 'content-type': contentType },
-    body: body === undefined ? undefined : contentType === 'application/json' ? JSON.stringify(body) : (body as string),
-  });
-  if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`);
+let onUnauthorized: (() => void) | null = null;
+export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
+
+async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(path, { method, credentials: 'same-origin', headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the SmartDesign server. Is it still running?');
+  }
+  if (r.status === 204) return undefined as T;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401 && !path.endsWith('/login')) onUnauthorized?.();
+    throw new ApiError(r.status, (data as { error?: string }).error ?? `Request failed (${r.status})`);
+  }
   return data as T;
 }
 export const api = {
-  get: <T,>(p: string) => req<T>('GET', p),
-  post: <T,>(p: string, b: unknown) => req<T>('POST', p, b),
-  patch: <T,>(p: string, b: unknown) => req<T>('PATCH', p, b),
-  del: (p: string) => req<void>('DELETE', p),
-  csv: <T,>(p: string, text: string) => req<T>('POST', p, text, 'text/csv'),
+  get: <T>(p: string) => req<T>('GET', p),
+  post: <T>(p: string, b: unknown = {}) => req<T>('POST', p, b),
+  put: <T>(p: string, b: unknown = {}) => req<T>('PUT', p, b),
+  patch: <T>(p: string, b: unknown = {}) => req<T>('PATCH', p, b),
+  del: <T = void>(p: string) => req<T>('DELETE', p),
 };
 
-export const shot = (file: string | null, at: string | null) => (file ? `${API}/screenshots/${file}?v=${at ? new Date(at).getTime() : 0}` : null);
+/* ---------- shared types ---------- */
+export type Role = 'admin' | 'editor' | 'viewer';
+export type Platform = 'android' | 'ios' | 'web';
+export interface User { id: string; email: string; name: string }
+export interface Product { id: string; name: string; platforms: Platform[]; role: Role }
+export interface Me { user: User; org: { id: string; name: string; role: 'owner' | 'admin' | 'member' } | null; products: Product[]; unread: number }
+export interface FunnelStep { id: string; name: string; users: number; pct: number; dropFromPrev: number }
+export interface Funnel { platform: 'all' | Platform; steps: FunnelStep[]; conversion: number }
+export interface Screen { step_id?: string; platform: Platform; image_file: string | null; figma_url: string | null; updated_at: string }
+export interface FlowSummary {
+  id: string; name: string; area: string; description: string | null; owner_name: string | null; notes: number; ideas: number; comments: number;
+  steps: { id: string; name: string; image: string | null }[]; conversion: number | null; previous: number | null; started: number;
+  worst: { step_id: string; name: string; users: number; next: string; drop: number; platform: Platform | null } | null; has_data: boolean; to: string | null;
+}
+export interface FlowDetail {
+  flow: { id: string; product_id: string; name: string; area: string; description: string | null; owner_id: string | null; owner_name: string | null; tableau_view_id: string | null; tableau_mapping: { view_name?: string } | null };
+  role: Role;
+  steps: { id: string; name: string; position: number; source_label: string | null; screens: Screen[]; notes?: number; ideas?: number; comments?: number }[];
+  anchor: string | null; from: string | null; to: string | null; platforms: Platform[]; funnels: Funnel[]; previous: Funnel | null;
+  trend: { day: string; first: number; last: number; conversion: number | null }[];
+  imports: { source: string; label: string | null; rows: number; created_at: string; by: string | null }[];
+  shipped: { id: string; statement: string; shipped_at: string; step: string }[];
+}
+export interface Note {
+  id: string; product_id: string; step_id: string | null; kind: 'user' | 'market'; source_type: string; source_label: string | null; text: string;
+  status: 'unlinked' | 'suggested' | 'confirmed'; reason: string | null; created_at: string; step_name?: string | null; flow_name?: string | null; flow_id?: string | null; author?: string | null;
+}
+export interface Rate { users: number; next: number; rate: number }
+export interface Idea {
+  id: string; step_id: string; statement: string; expected: string | null; figma_url: string | null; status: 'idea' | 'designing' | 'shipped'; shipped_at: string | null; created_at: string; author: string | null;
+  measurement: null | { window_days: number; days_after: number; next: string; before: Rate | null; after: Rate | null; by_platform: { platform: string; before: Rate | null; after: Rate | null }[] };
+}
+export interface StepDetail {
+  step: { id: string; flow_id: string; name: string; position: number; product_id: string; flow_name: string };
+  role: Role; flow: { id: string; name: string; product_id: string }; steps: { id: string; name: string }[]; index: number; next: { id: string; name: string } | null;
+  per: { platform: 'all' | Platform; users: number; pct: number; reached_from_prev: number | null; to_next: number | null }[];
+  from: string | null; to: string | null; screens: Screen[]; notes: Note[]; ideas: Idea[];
+}
+export interface Comment { id: string; target_type: 'flow' | 'step'; target_id: string; parent_id: string | null; body: string; author_id: string; author: string | null; resolved_at: string | null; created_at: string }
+export interface Member { id: string; name: string; email: string; org_role: string; role: Role }
+export interface Activity { id: string; summary: string; link: string | null; created_at: string; actor: string | null; actor_id: string | null }
+export interface Notification { id: string; product_id: string | null; text: string; link: string | null; read_at: string | null; created_at: string }
+export interface CsvPreview { headers: string[]; sample: Record<string, string>[]; total: number; guess: Mapping }
+export type Mapping =
+  | { format: 'long'; step: string; value: string; date?: string | null; platform?: string | null }
+  | { format: 'wide'; steps: string[]; date?: string | null; platform?: string | null };
+export interface ImportResult { rows: number; saved: number; days: number; from: string; to: string; platforms: string[]; unmatched: string[]; skipped_dates: number }
 
-// ------- types returned by the API -------
-export interface Project { id: string; name: string; public_key: string; client_name: string; sessions: number; last_event_at: string | null }
-export interface ScreenRow {
-  id: string; screen_key: string; name: string; screenshot_mobile: string | null; screenshot_desktop: string | null; screenshot_at: string | null;
-  views: number; sessions: number; exits: number; exit_rate: number; rage_clicks: number; median_ms: number | null; avg_scroll: number | null; insights: number; suggested: number;
-}
-export interface FunnelStep { key: string; sessions: number; pct: number; dropFromPrev: number }
-export interface Funnel { id: string; name: string; steps: string[]; result: FunnelStep[] }
-export interface Insight {
-  id: string; kind: 'user' | 'market'; source_type: string; source_label: string | null; text: string;
-  screen_id: string | null; screen_name?: string | null; link_status: 'unlinked' | 'suggested' | 'confirmed'; link_reason: string | null; created_at: string;
-}
-export interface Design { id: string; label: string; figma_url: string; created_at: string }
-export interface Rate { sessions: number; exits: number; exit_rate: number | null }
-export interface Hypothesis {
-  id: string; statement: string; expected: string | null; design_id: string | null; status: 'idea' | 'designing' | 'shipped';
-  shipped_at: string | null; created_at: string; measurement: { window_days: number; before: Rate; after: Rate } | null;
-}
-export interface Behaviour {
-  views: number; sessions: number; exits: number; exit_rate: number; median_ms: number | null; rage_clicks: number; errors: number;
-  scroll_reach: { depth: number; pct: number }[];
-  clicks: { x: number; y: number; rage: boolean; device: string }[];
-  elements: { selector: string; text: string | null; clicks: number; rage: number }[];
-  devices: { device: string; sessions: number; exits: number; exit_rate: number }[];
-}
-export interface ScreenDetail {
-  screen: { id: string; project_id: string; screen_key: string; name: string; sample_url: string | null; sample_origin: string | null;
-    screenshot_mobile: string | null; screenshot_desktop: string | null; screenshot_at: string | null; screenshot_meta: Record<string, { w: number; h: number }> };
-  behaviour: Behaviour; funnels: Funnel[]; insights: Insight[]; designs: Design[]; hypotheses: Hypothesis[];
-}
-
-export const SOURCE_LABELS: Record<string, string> = {
-  interview: 'Interview', survey: 'Survey', usability_test: 'Usability test', review: 'App review',
-  support_ticket: 'Support ticket', competitor: 'Competitor', report: 'Market report', other: 'Other',
-};
-export const fmtMs = (ms: number | null) => (ms == null ? '–' : ms < 60000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60000).toFixed(1)} min`);
+export const can = (role: Role | undefined, min: Role) => ({ viewer: 0, editor: 1, admin: 2 }[role ?? 'viewer'] >= { viewer: 0, editor: 1, admin: 2 }[min]);

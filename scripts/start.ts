@@ -1,22 +1,14 @@
 /**
- * One command to run everything locally:   npm start
- *  - builds the SDK
- *  - starts the API (with its built-in database), the demo shop and the dashboard
- *  - downloads the screenshot browser the first time, if it is missing
- *  - loads demo data the first time, so the dashboard isn't empty
- *  - opens the dashboard in your browser
+ * One command to run SmartDesign locally:   npm start
+ *  - starts the API (with its built-in database) and the dashboard
+ *  - opens the dashboard; the first visit asks you to create the owner account
  * Press Ctrl+C to stop. Data is kept in apps/api/data/ between runs.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { generateDemoData } from './demo-data.ts';
-import { seedResearch } from './seed-research.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const API = process.env.PUBLIC_API_URL ?? 'http://localhost:8787';
 const DASHBOARD = 'http://localhost:5173';
-const SHOP = 'http://localhost:4000';
 const win = process.platform === 'win32';
 const children: ChildProcess[] = [];
 
@@ -62,62 +54,21 @@ async function waitFor(url: string, seconds: number) {
   return false;
 }
 
-// 1. SDK
-say('building the SDK…');
-const b = spawnSync('npm', ['run', 'build:sdk', '--silent'], { cwd: root, stdio: 'inherit', shell: win });
-if (b.status !== 0) { say('SDK build failed. Did you run "npm install" first?'); process.exit(1); }
-
-// 2. Servers
-if (await waitFor(`${API}/health`, 0.5)) { say(`something is already running on ${API}. Stop it (Ctrl+C in its terminal) and try again.`); process.exit(1); }
+say('starting SmartDesign (the first start takes about 20 seconds)…');
+const API_URL = `http://localhost:${process.env.API_PORT ?? 8787}`;
+if (await waitFor(`${API_URL}/health`, 0.5)) { say(`something is already running on ${API_URL}. Stop it (Ctrl+C in its terminal) and try again.`); process.exit(1); }
 const tsxCli = fileURLToPath(new URL('../node_modules/tsx/dist/cli.mjs', import.meta.url));
 const viteCli = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 run('api', 36, process.execPath, [tsxCli, 'apps/api/src/server.ts'], root, { LOG_LEVEL: 'warn' });
-run('shop', 35, process.execPath, ['apps/demo-shop/server.mjs']);
-run('dashboard', 32, process.execPath, [viteCli, '--strictPort'], fileURLToPath(new URL('../apps/dashboard', import.meta.url)));
-
-say('starting the API and its built-in database (first start takes ~20 seconds)…');
-if (!(await waitFor(`${API}/health`, 90))) { say('the API did not start. Look for [api] errors above.'); stop(); }
-
-// 3. Screenshot browser
-let browserReady = true;
-try {
-  const { chromium } = await import('playwright');
-  if (!existsSync(chromium.executablePath())) {
-    browserReady = false;
-    say('downloading the browser used for screenshots (one time, ~150 MB)…');
-    const inst = spawnSync('npx', ['playwright', 'install', 'chromium'], { cwd: root, stdio: 'inherit', shell: win });
-    browserReady = inst.status === 0;
-    if (!browserReady) say('could not download it. Everything works except screenshots; try "npx playwright install chromium" later.');
-  }
-} catch { browserReady = false; }
-
-// 4. Demo data on first run
-try {
-  const projects = (await (await fetch(`${API}/api/v1/projects`)).json()) as { id: string; public_key: string; sessions: number }[];
-  const demo = projects.find((p) => p.public_key === 'pk_demo_shop');
-  if (demo && demo.sessions === 0) {
-    await waitFor(SHOP, 15);
-    say('first run: loading 200 demo shopper sessions…');
-    const n = await generateDemoData({ api: API, sessions: 200 });
-    say(`loaded ${n} sessions`);
-    await seedResearch(API, say);
-  }
-  if (demo && browserReady) {
-    // Take any screenshots that are still missing (e.g. after the browser was just downloaded).
-    const screens = (await (await fetch(`${API}/api/v1/projects/${demo.id}/screens`)).json()) as { id: string; screenshot_mobile: string | null }[];
-    for (const s of screens) if (!s.screenshot_mobile) await fetch(`${API}/api/v1/screens/${s.id}/capture`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  }
-} catch (e) { say(`could not load demo data: ${(e as Error).message}`); }
-
+run('dashboard', 32, process.execPath, [viteCli, '--strictPort'], fileURLToPath(new URL('../apps/dashboard', import.meta.url)), { API_URL });
+if (!(await waitFor(`${API_URL}/health`, 90))) { say('the API did not start. Look for [api] errors above.'); stop(); }
 await waitFor(DASHBOARD, 30);
 console.log(`
-  \x1b[1m✔ Running.\x1b[0m
+  \x1b[1m✔ SmartDesign is running:\x1b[0m  ${DASHBOARD}
 
-    Dashboard   ${DASHBOARD}
-    Demo shop   ${SHOP}   (click around: your visits appear in the dashboard)
-    API         ${API}
-
-  Screenshots of each screen appear within a minute. Press Ctrl+C to stop.
+  First time? The page asks you to create the owner account (tick “demo product” to get sample data).
+  Teammates on your network can open http://<this computer's IP>:5173 once you invite them.
+  Press Ctrl+C to stop.
 `);
 if (!process.env.NO_OPEN) {
   const opener = process.platform === 'darwin' ? 'open' : win ? 'start' : 'xdg-open';

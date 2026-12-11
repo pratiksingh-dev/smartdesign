@@ -2,13 +2,15 @@
   "name": "smartdesign",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
     "start": "tsx scripts/start.ts",
+    "build": "npm run build -w @smartdesign/dashboard",
+    "serve": "tsx apps/api/src/server.ts",
     "build:sdk": "npm run build -w @smartdesign/sdk",
     "dev:api": "npm run dev -w @smartdesign/api",
     "dev:dashboard": "npm run dev -w @smartdesign/dashboard",

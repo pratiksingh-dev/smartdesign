@@ -11,12 +11,13 @@ import { ingest, IngestError } from './ingest.ts';
 import { listScreens, screenBehaviour, funnelResult, exitRateBetween, type DeviceFilter } from './analytics.ts';
 import { suggestScreen, parseCsv, type ScreenVocab } from './rules.ts';
 import { SHOT_DIR, enqueueScreenshot } from './screenshots.ts';
+import { registerV2, UPLOAD_DIR } from './v2.ts';
 
-const PORT = Number(process.env.API_PORT ?? 8787);
-const DASHBOARD_ORIGIN = process.env.DASHBOARD_ORIGIN ?? 'http://localhost:5173';
+const PORT = Number(process.env.PORT ?? process.env.API_PORT ?? 8787);
 const SDK_DIST = fileURLToPath(new URL('../../../packages/sdk/dist/', import.meta.url));
+const DASHBOARD_DIST = fileURLToPath(new URL('../../dashboard/dist/', import.meta.url));
 
-const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, bodyLimit: 2 * 1024 * 1024 });
+const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, bodyLimit: 12 * 1024 * 1024, trustProxy: true });
 
 // Ingestion accepts any origin (checked per project); the dashboard API only its own origin.
 await app.register(cors, {
@@ -28,6 +29,8 @@ app.addContentTypeParser('text/csv', { parseAs: 'string' }, (_req, body, done) =
 mkdirSync(SHOT_DIR, { recursive: true });
 await app.register(fstatic, { root: SHOT_DIR, prefix: '/screenshots/', decorateReply: false });
 if (existsSync(SDK_DIST)) await app.register(fstatic, { root: SDK_DIST, prefix: '/sdk/', decorateReply: false });
+await app.register(fstatic, { root: UPLOAD_DIR, prefix: '/uploads/', decorateReply: false });
+await registerV2(app);
 
 const Days = z.coerce.number().int().min(1).max(365).default(30);
 const Device = z.enum(['all', 'mobile', 'desktop', 'tablet']).default('all');
@@ -295,6 +298,15 @@ app.get('/api/v1/projects/:id/changes', async (req, reply) => {
   return q('SELECT * FROM change_log WHERE project_id = $1 ORDER BY created_at DESC LIMIT 100', [id]);
 });
 
+// In production the API also serves the built dashboard, so everything lives on one address.
+if (existsSync(DASHBOARD_DIST + 'index.html')) {
+  await app.register(fstatic, { root: DASHBOARD_DIST, prefix: '/' });
+  app.setNotFoundHandler((req, reply) => {
+    if (req.method === 'GET' && !req.url.startsWith('/api/')) return reply.sendFile('index.html');
+    return reply.code(404).send({ error: 'Not found' });
+  });
+}
+
 await migrate();
 await app.listen({ port: PORT, host: '0.0.0.0' });
-console.log(`API on http://localhost:${PORT} · dashboard expected at ${DASHBOARD_ORIGIN}`);
+console.log(`API on http://localhost:${PORT}${existsSync(DASHBOARD_DIST + "index.html") ? " (also serving the dashboard)" : ""}`);

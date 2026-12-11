@@ -1,0 +1,15 @@
+# One-click hosting on Render (render.com): New → Blueprint → pick this repository.
+# Needs a paid instance type, because the persistent disk keeps the database and screens.
+services:
+  - type: web
+    name: smartdesign
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 2
+    envVars:
+      - key: COOKIE_SECURE
+        value: "1"

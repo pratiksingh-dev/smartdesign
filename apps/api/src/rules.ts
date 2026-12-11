@@ -105,8 +105,14 @@ export function suggestScreen(text: string, screens: ScreenVocab[]): { id: strin
 
 // ---------------- CSV ----------------
 
-/** RFC 4180-ish CSV parser: quoted fields, escaped quotes, CRLF. */
-export function parseCsv(input: string): Record<string, string>[] {
+/** RFC 4180-ish CSV parser: quoted fields, escaped quotes, CRLF. The separator (comma, tab or
+ *  semicolon, as in Tableau and Excel exports) is read from the first line. Headers are lower-cased
+ *  unless keepCase is set. */
+export function parseCsv(input: string, opts: { keepCase?: boolean } = {}): Record<string, string>[] {
+  input = input.replace(/^\uFEFF/, '');
+  const first = input.slice(0, input.search(/\r|\n|$/));
+  const count = (ch: string) => first.split(ch).length - 1;
+  const sep = [',', '\t', ';'].sort((a, b) => count(b) - count(a))[0];
   const rows: string[][] = [];
   let row: string[] = [], field = '', inQ = false;
   for (let i = 0; i < input.length; i++) {
@@ -116,7 +122,7 @@ export function parseCsv(input: string): Record<string, string>[] {
       else if (c === '"') inQ = false;
       else field += c;
     } else if (c === '"') inQ = true;
-    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === sep) { row.push(field); field = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && input[i + 1] === '\n') i++;
       row.push(field); field = '';
@@ -128,6 +134,6 @@ export function parseCsv(input: string): Record<string, string>[] {
   if (row.some((f) => f.trim())) rows.push(row);
   const [head, ...body] = rows;
   if (!head) return [];
-  const keys = head.map((h) => h.trim().toLowerCase());
+  const keys = head.map((h) => (opts.keepCase ? h.trim() : h.trim().toLowerCase()));
   return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()])));
 }
