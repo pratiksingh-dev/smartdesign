@@ -21,7 +21,8 @@
     "migrate": "npm run migrate -w @smartdesign/api",
     "typecheck": "tsc -p packages/sdk && tsc -p apps/api && tsc -p apps/dashboard && tsc -p .",
     "test": "npm test -w @smartdesign/api",
-    "import:journeys": "tsx scripts/import-journeys.ts"
+    "import:journeys": "tsx scripts/import-journeys.ts",
+    "reset-password": "tsx scripts/reset-password.ts"
   },
   "devDependencies": {
     "playwright": "^1.63.0",

@@ -45,6 +45,9 @@ It opens http://localhost:5173. The first visit asks you to create the owner acc
 product” to get sample data. Data stays between runs. To start again from nothing, stop it and
 delete `apps/api/data/`.
 
+Forgot your password? Stop `npm start`, then `npm run reset-password` lists the logins and
+`npm run reset-password -- you@company.com` sets a new password.
+
 ## Import a journeys hub
 
 If your team keeps its journeys in a “persona based app journeys” page (an `index.html` with a
