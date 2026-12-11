@@ -1,0 +1,526 @@
+{
+ "mobile": {
+  "/": {
+   "title": "Home · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 1386
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    "input[name=q]": {
+     "x": 0.3785857371794872,
+     "y": 0.13924963924963926,
+     "w": 0.6546073717948718,
+     "h": 0.030303030303030304,
+     "tag": "input",
+     "selector": "main > form > input"
+    },
+    "form button": {
+     "x": 0.8375600961538462,
+     "y": 0.13924963924963926,
+     "w": 0.22231570512820512,
+     "h": 0.030303030303030304,
+     "tag": "button",
+     "selector": "main > form > button.btn",
+     "text": "Search"
+    },
+    "a.btn.secondary[href^=\"/product/\"]": {
+     "x": 0.19108573717948718,
+     "y": 0.3318903318903319,
+     "w": 0.19242788461538463,
+     "h": 0.03607503607503607,
+     "tag": "a",
+     "selector": "main > div.grid > div.card > a.btn.secondary",
+     "text": "View"
+    }
+   }
+  },
+  "/search?q=shoes": {
+   "title": "Search · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 664
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    "a.btn.secondary[href^=\"/product/\"]": {
+     "x": 0.19108573717948718,
+     "y": 0.5496987951807228,
+     "w": 0.19242788461538463,
+     "h": 0.07530120481927711,
+     "tag": "a",
+     "selector": "main > div.grid > div.card > a.btn.secondary",
+     "text": "View"
+    }
+   }
+  },
+  "/search?q=xyzzy": {
+   "title": "Search · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 664
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    ".empty-state a": {
+     "x": 0.4477363782051282,
+     "y": 0.2469879518072289,
+     "w": 0.26526442307692305,
+     "h": 0.030120481927710843,
+     "tag": "a",
+     "selector": "main > div.card.empty-state > a",
+     "text": "Back to home"
+    }
+   }
+  },
+  "/product/8812": {
+   "title": "Trail runner shoes · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 675
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    "#size": {
+     "x": 0.5,
+     "y": 0.7711111111111111,
+     "w": 0.8102564102564103,
+     "h": 0.06074074074074074,
+     "tag": "select",
+     "selector": "select#size"
+    },
+    "#add": {
+     "x": 0.24883814102564103,
+     "y": 0.9096296296296297,
+     "w": 0.3079326923076923,
+     "h": 0.07111111111111111,
+     "tag": "a",
+     "selector": "a#add",
+     "text": "Add to cart"
+    }
+   }
+  },
+  "/cart": {
+   "title": "Cart · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 664
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    "a[href=\"/checkout/address\"]": {
+     "x": 0.19016426282051282,
+     "y": 0.35240963855421686,
+     "w": 0.27776442307692306,
+     "h": 0.07228915662650602,
+     "tag": "a",
+     "selector": "main > p > a.btn",
+     "text": "Checkout"
+    },
+    "a[href=\"/\"].btn": {
+     "x": 0.5345753205128205,
+     "y": 0.35240963855421686,
+     "w": 0.38798076923076924,
+     "h": 0.07530120481927711,
+     "tag": "a",
+     "selector": "main > p > a.btn.secondary",
+     "text": "Keep shopping"
+    }
+   }
+  },
+  "/checkout/address": {
+   "title": "Address · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 664
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    "#n": {
+     "x": 0.5,
+     "y": 0.3463855421686747,
+     "w": 0.8102564102564103,
+     "h": 0.060240963855421686,
+     "tag": "input",
+     "selector": "input#n"
+    },
+    "#a": {
+     "x": 0.5,
+     "y": 0.4623493975903614,
+     "w": 0.8102564102564103,
+     "h": 0.060240963855421686,
+     "tag": "input",
+     "selector": "input#a"
+    },
+    "a[href=\"/checkout/payment\"]": {
+     "x": 0.3429286858974359,
+     "y": 0.7846385542168675,
+     "w": 0.49611378205128204,
+     "h": 0.07228915662650602,
+     "tag": "a",
+     "selector": "main > div.card > p > a.btn",
+     "text": "Continue to payment"
+    }
+   }
+  },
+  "/checkout/payment": {
+   "title": "Payment · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 1435
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    "#coupon": {
+     "x": 0.3141426282051282,
+     "y": 0.41742160278745644,
+     "w": 0.43854166666666666,
+     "h": 0.030662020905923345,
+     "tag": "input",
+     "selector": "input#coupon"
+    },
+    "#apply": {
+     "x": 0.7320913461538462,
+     "y": 0.41742160278745644,
+     "w": 0.34607371794871794,
+     "h": 0.030662020905923345,
+     "tag": "button",
+     "selector": "button#apply",
+     "text": "Apply coupon"
+    },
+    "#cn": {
+     "x": 0.5,
+     "y": 0.570034843205575,
+     "w": 0.8102564102564103,
+     "h": 0.027874564459930314,
+     "tag": "input",
+     "selector": "input#cn"
+    },
+    "#other": {
+     "x": 0.5,
+     "y": 0.7658536585365854,
+     "w": 0.8102564102564103,
+     "h": 0.033449477351916376,
+     "tag": "summary",
+     "selector": "summary#other",
+     "text": "Other payment options: UPI, wallets, net banking"
+    },
+    "#pay": {
+     "x": 0.20727163461538461,
+     "y": 0.9581881533101045,
+     "w": 0.31197916666666664,
+     "h": 0.033449477351916376,
+     "tag": "a",
+     "selector": "a#pay",
+     "text": "Pay ₹2,499"
+    }
+   }
+  },
+  "/order/confirmed": {
+   "title": "Order placed · Demo Shop",
+   "doc": {
+    "w": 390,
+    "h": 664
+   },
+   "viewport": {
+    "w": 390,
+    "h": 664
+   },
+   "els": {
+    "a.btn.secondary": {
+     "x": 0.28311298076923075,
+     "y": 0.3885542168674699,
+     "w": 0.46366185897435896,
+     "h": 0.07530120481927711,
+     "tag": "a",
+     "selector": "main > p > a.btn.secondary",
+     "text": "Continue shopping"
+    }
+   }
+  }
+ },
+ "desktop": {
+  "/": {
+   "title": "Home · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 800
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    "input[name=q]": {
+     "x": 0.463006591796875,
+     "y": 0.24125,
+     "w": 0.58226318359375,
+     "h": 0.0525,
+     "tag": "input",
+     "selector": "main > form > input"
+    },
+    "form button": {
+     "x": 0.794256591796875,
+     "y": 0.24125,
+     "w": 0.06773681640625,
+     "h": 0.0525,
+     "tag": "button",
+     "selector": "main > form > button.btn",
+     "text": "Search"
+    },
+    "a.btn.secondary[href^=\"/product/\"]": {
+     "x": 0.214471435546875,
+     "y": 0.575,
+     "w": 0.05863037109375,
+     "h": 0.0625,
+     "tag": "a",
+     "selector": "main > div.grid > div.card > a.btn.secondary",
+     "text": "View"
+    }
+   }
+  },
+  "/search?q=shoes": {
+   "title": "Search · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 800
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    "a.btn.secondary[href^=\"/product/\"]": {
+     "x": 0.214471435546875,
+     "y": 0.45625,
+     "w": 0.05863037109375,
+     "h": 0.0625,
+     "tag": "a",
+     "selector": "main > div.grid > div.card > a.btn.secondary",
+     "text": "View"
+    }
+   }
+  },
+  "/search?q=xyzzy": {
+   "title": "Search · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 800
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    ".empty-state a": {
+     "x": 0.292669677734375,
+     "y": 0.205,
+     "w": 0.08082275390625,
+     "h": 0.025,
+     "tag": "a",
+     "selector": "main > div.card.empty-state > a",
+     "text": "Back to home"
+    }
+   }
+  },
+  "/product/8812": {
+   "title": "Trail runner shoes · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 800
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    "#size": {
+     "x": 0.5,
+     "y": 0.650625,
+     "w": 0.6296875,
+     "h": 0.05125,
+     "tag": "select",
+     "selector": "select#size"
+    },
+    "#add": {
+     "x": 0.23206787109375,
+     "y": 0.7675,
+     "w": 0.0938232421875,
+     "h": 0.06,
+     "tag": "a",
+     "selector": "a#add",
+     "text": "Add to cart"
+    }
+   }
+  },
+  "/cart": {
+   "title": "Cart · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 800
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    "a[href=\"/checkout/address\"]": {
+     "x": 0.214190673828125,
+     "y": 0.2925,
+     "w": 0.08463134765625,
+     "h": 0.06,
+     "tag": "a",
+     "selector": "main > p > a.btn",
+     "text": "Checkout"
+    },
+    "a[href=\"/\"].btn": {
+     "x": 0.31912841796875,
+     "y": 0.2925,
+     "w": 0.118212890625,
+     "h": 0.0625,
+     "tag": "a",
+     "selector": "main > p > a.btn.secondary",
+     "text": "Keep shopping"
+    }
+   }
+  },
+  "/checkout/address": {
+   "title": "Address · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 800
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    "#n": {
+     "x": 0.5,
+     "y": 0.2875,
+     "w": 0.6296875,
+     "h": 0.05,
+     "tag": "input",
+     "selector": "input#n"
+    },
+    "#a": {
+     "x": 0.5,
+     "y": 0.38375,
+     "w": 0.6296875,
+     "h": 0.05,
+     "tag": "input",
+     "selector": "input#a"
+    },
+    "a[href=\"/checkout/payment\"]": {
+     "x": 0.260736083984375,
+     "y": 0.65125,
+     "w": 0.15115966796875,
+     "h": 0.06,
+     "tag": "a",
+     "selector": "main > div.card > p > a.btn",
+     "text": "Continue to payment"
+    }
+   }
+  },
+  "/checkout/payment": {
+   "title": "Payment · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 1306
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    "#coupon": {
+     "x": 0.44337158203125,
+     "y": 0.442572741194487,
+     "w": 0.5164306640625,
+     "h": 0.033690658499234305,
+     "tag": "input",
+     "selector": "input#coupon"
+    },
+    "#apply": {
+     "x": 0.76212158203125,
+     "y": 0.442572741194487,
+     "w": 0.1054443359375,
+     "h": 0.033690658499234305,
+     "tag": "button",
+     "selector": "button#apply",
+     "text": "Apply coupon"
+    },
+    "#cn": {
+     "x": 0.5,
+     "y": 0.5941807044410413,
+     "w": 0.6296875,
+     "h": 0.030627871362940276,
+     "tag": "input",
+     "selector": "input#cn"
+    },
+    "#other": {
+     "x": 0.5,
+     "y": 0.8001531393568146,
+     "w": 0.6296875,
+     "h": 0.018376722817764167,
+     "tag": "summary",
+     "selector": "summary#other",
+     "text": "Other payment options: UPI, wallets, net banking"
+    },
+    "#pay": {
+     "x": 0.219403076171875,
+     "y": 0.9540581929555896,
+     "w": 0.09505615234375,
+     "h": 0.036753445635528334,
+     "tag": "a",
+     "selector": "a#pay",
+     "text": "Pay ₹2,499"
+    }
+   }
+  },
+  "/order/confirmed": {
+   "title": "Order placed · Demo Shop",
+   "doc": {
+    "w": 1280,
+    "h": 800
+   },
+   "viewport": {
+    "w": 1280,
+    "h": 800
+   },
+   "els": {
+    "a.btn.secondary": {
+     "x": 0.242510986328125,
+     "y": 0.2925,
+     "w": 0.14127197265625,
+     "h": 0.0625,
+     "tag": "a",
+     "selector": "main > p > a.btn.secondary",
+     "text": "Continue shopping"
+    }
+   }
+  }
+ }
+}

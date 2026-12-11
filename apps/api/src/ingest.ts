@@ -73,10 +73,15 @@ export async function ingest(raw: unknown, origin: string | null): Promise<{ acc
   if (!project) throw new IngestError(401, 'unknown project key');
   if (project.allowed_origins.length && (!origin || !project.allowed_origins.includes(origin))) throw new IngestError(403, 'origin not allowed');
 
-  const c = await pool.connect();
-  try {
-    await c.query('BEGIN');
-    // Sessions first (one batch can hold several, though it is normally one).
+  // Screens first, outside the transaction (they are shared and cached).
+  const screenIds = new Map<string, string>();
+  for (const e of batch.events) {
+    const key = e.screen_key ?? screenKeyFromUrl(e.url);
+    if (!screenIds.has(key)) screenIds.set(key, await screenId(project.id, key, e.screen_key ? 'sdk' : 'url', origin, e.url));
+  }
+
+  return pool.tx(async (c) => {
+    // Sessions (one batch can hold several, though it is normally one).
     const bySession = new Map<string, typeof batch.events>();
     for (const e of batch.events) bySession.set(e.session_id, [...(bySession.get(e.session_id) ?? []), e]);
     for (const [sid, evs] of bySession) {
@@ -92,28 +97,21 @@ export async function ingest(raw: unknown, origin: string | null): Promise<{ acc
          RETURNING id`,
         [sid, project.id, first.device, first.url, times[0], times[times.length - 1], evs.length],
       );
-      if (!r.rowCount) throw new IngestError(409, 'session belongs to another project');
+      if (!r.rows.length) throw new IngestError(409, 'session belongs to another project');
     }
     let accepted = 0;
     for (const e of batch.events) {
-      const key = e.screen_key ?? screenKeyFromUrl(e.url);
-      const sid = await screenId(project.id, key, e.screen_key ? 'sdk' : 'url', origin, e.url);
+      const sid = screenIds.get(e.screen_key ?? screenKeyFromUrl(e.url))!;
       const { event_id, session_id, seq, type, ts, url, device, ...rest } = e;
       const r = await c.query(
         `INSERT INTO events (id, project_id, session_id, screen_id, type, ts, seq, device, url, payload)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING RETURNING id`,
         [event_id, project.id, session_id, sid, type, ts, seq, device, url, rest],
       );
-      accepted += r.rowCount ?? 0;
+      accepted += r.rows.length;
     }
-    await c.query('COMMIT');
     return { accepted };
-  } catch (err) {
-    await c.query('ROLLBACK');
-    throw err;
-  } finally {
-    c.release();
-  }
+  });
 }
 
 function safeJson(s: string): unknown {

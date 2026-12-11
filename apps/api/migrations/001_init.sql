@@ -1,4 +1,4 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- gen_random_uuid() is built into Postgres 13+, so no extension is needed.
 
 -- Agency structure: workspace > client > project. Every data table carries project_id.
 CREATE TABLE workspaces (

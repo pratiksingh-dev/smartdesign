@@ -19,6 +19,7 @@ Your site + SDK ──events──▶ API ──▶ Postgres
 | Area | Status |
 |---|---|
 | **Web SDK** (`packages/sdk`, 6 KB) | One script tag. Screen views (including single-page-app navigation), clicks with position, rage clicks, scroll depth, time on screen, JS errors, custom events. Batches over `sendBeacon`. Never records input values; `data-jm-mask` hides element text. |
+| **Database** | Postgres. Built in (PGlite) for local use with nothing to install; any Postgres server via `DATABASE_URL`. |
 | **Ingestion API** | `POST /api/v1/ingest`, validated against the shared event schema, drops duplicate events, scoped to a project key that can only write. |
 | **Screens** | URL → screen key (`/product/8812` → `/product/:id`), readable names, automatic mobile and desktop screenshots via headless Chromium. |
 | **Analytics** | Exit rate per screen and device, funnels (ordered visits), scroll reach, click heatmap points, top clicked and rage-clicked elements. |
@@ -29,33 +30,39 @@ Your site + SDK ──events──▶ API ──▶ Postgres
 
 ## Run it locally
 
-You need Node 20+ and Postgres 16 (or Docker).
+You only need **Node.js 20 or newer** (https://nodejs.org). No database or Docker to install:
+the API runs Postgres inside Node (PGlite) and keeps its data in `apps/api/data/`.
 
 ```bash
 npm install
-cp .env.example .env
-docker compose up -d          # or use your own Postgres; see DATABASE_URL in .env
-npm run build:sdk
-npm run migrate               # creates tables and a demo project (key pk_demo_shop)
+npm start
 ```
 
-Then in three terminals:
+`npm start` builds the SDK, starts the API, the demo shop and the dashboard, downloads the
+screenshot browser the first time (~150 MB), loads 200 demo shopper sessions plus sample research,
+and opens http://localhost:5173. Press Ctrl+C to stop; your data is kept for next time.
 
-```bash
-npm run dev:api               # http://localhost:8787
-npm run dev:shop              # demo shop with the SDK installed, http://localhost:4000
-npm run dev:dashboard         # http://localhost:5173
-```
-
-Generate data and sample research (needs Playwright's Chromium: `npx playwright install chromium`):
-
-```bash
-npm run simulate -- 150       # 150 browser sessions through the demo shop
-npm run seed:research         # sample research notes + a checkout funnel
-```
+| Address | What |
+|---|---|
+| http://localhost:5173 | Dashboard |
+| http://localhost:4000 | Demo shop with the SDK installed. Click around and your visits appear in the dashboard. |
+| http://localhost:8787 | API |
 
 The demo shop's Payment page has deliberate problems (a coupon button that does nothing, the Pay
 button far down on mobile, UPI hidden), so the dashboard has something real to find.
+
+Other commands:
+
+```bash
+npm run demo-data -- 100      # add 100 more demo sessions (no browser needed)
+npm run simulate -- 50        # 50 sessions driven by a real headless browser
+npm test                      # unit tests
+```
+
+To start over with empty data, stop it and delete `apps/api/data/`.
+
+**Using your own Postgres instead** (for production or bigger data): set `DATABASE_URL` in `.env`
+(copy `.env.example`), for example after `docker compose up -d`.
 
 ## Install on a real site
 
@@ -80,7 +87,7 @@ packages/sdk            web SDK, built to dist/jm.js
 apps/api                Fastify + Postgres: ingestion, analytics, research, screenshots
 apps/dashboard          React + Vite
 apps/demo-shop          fake shop for local testing
-scripts/                traffic simulator, sample research
+scripts/                npm start, demo data, browser simulator, sample research
 ```
 
 Tests: `npm test` (screen keys, funnels, research matching, CSV parsing).

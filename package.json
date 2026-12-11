@@ -3,16 +3,21 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
+    "start": "tsx scripts/start.ts",
     "build:sdk": "npm run build -w @jm/sdk",
-    "migrate": "npm run migrate -w @jm/api",
     "dev:api": "npm run dev -w @jm/api",
     "dev:dashboard": "npm run dev -w @jm/dashboard",
     "dev:shop": "npm run dev -w @jm/demo-shop",
+    "demo-data": "tsx scripts/demo-data.ts",
     "simulate": "tsx scripts/simulate.ts",
     "seed:research": "tsx scripts/seed-research.ts",
-    "typecheck": "tsc -p packages/sdk && tsc -p apps/api && tsc -p apps/dashboard",
+    "migrate": "npm run migrate -w @jm/api",
+    "typecheck": "tsc -p packages/sdk && tsc -p apps/api && tsc -p apps/dashboard && tsc -p .",
     "test": "npm test -w @jm/api"
   },
   "devDependencies": {
