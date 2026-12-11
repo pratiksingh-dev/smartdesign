@@ -85,6 +85,9 @@ export interface ScreenVocab { id: string; name: string; key: string; words: str
  */
 export function suggestScreen(text: string, screens: ScreenVocab[]): { id: string; matched: string[] } | null {
   const words = new Set(tokens(text));
+  // Show people the word as they wrote it ("address"), not its stem ("addres").
+  const original = new Map<string, string>();
+  for (const w of text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)) if (!original.has(stem(w))) original.set(stem(w), w);
   let best: { id: string; matched: string[]; score: number } | null = null;
   for (const s of screens) {
     const nameToks = new Set(tokens(`${s.name} ${s.key.replace(/[/:]/g, ' ')}`));
@@ -92,8 +95,8 @@ export function suggestScreen(text: string, screens: ScreenVocab[]): { id: strin
     const matched: string[] = [];
     let score = 0;
     for (const w of words) {
-      if (nameToks.has(w)) { score += 2; matched.push(w); }
-      else if (labelToks.has(w)) { score += 1; matched.push(w); }
+      if (nameToks.has(w)) { score += 2; matched.push(original.get(w) ?? w); }
+      else if (labelToks.has(w)) { score += 1; matched.push(original.get(w) ?? w); }
     }
     if (score > 0 && (!best || score > best.score)) best = { id: s.id, matched, score };
   }

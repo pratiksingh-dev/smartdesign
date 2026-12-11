@@ -25,7 +25,7 @@ export const shot = (file: string | null, at: string | null) => (file ? `${API}/
 export interface Project { id: string; name: string; public_key: string; client_name: string; sessions: number; last_event_at: string | null }
 export interface ScreenRow {
   id: string; screen_key: string; name: string; screenshot_mobile: string | null; screenshot_desktop: string | null; screenshot_at: string | null;
-  views: number; sessions: number; exits: number; exit_rate: number; rage_clicks: number; median_ms: number | null; avg_scroll: number | null; insights: number;
+  views: number; sessions: number; exits: number; exit_rate: number; rage_clicks: number; median_ms: number | null; avg_scroll: number | null; insights: number; suggested: number;
 }
 export interface FunnelStep { key: string; sessions: number; pct: number; dropFromPrev: number }
 export interface Funnel { id: string; name: string; steps: string[]; result: FunnelStep[] }

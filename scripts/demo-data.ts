@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { JourneyEvent, IngestBatch } from '@jm/event-schema';
+import type { SdEvent, IngestBatch } from '@smartdesign/event-schema';
 
 interface El { x: number; y: number; w: number; h: number; tag: string; selector: string; text?: string }
 interface PageLayout { title: string; doc: { w: number; h: number }; viewport: { w: number; h: number }; els: Record<string, El> }
@@ -19,14 +19,14 @@ const chance = (p: number) => rnd() < p;
 const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
 
 class SessionBuilder {
-  events: JourneyEvent[] = [];
+  events: SdEvent[] = [];
   private seq = 0;
   private id = randomUUID();
   private t: number;
   private page: { url: string; l: PageLayout; start: number; maxScroll: number } | null = null;
   constructor(private device: Device, start: number) { this.t = start; }
 
-  private push(partial: Partial<JourneyEvent> & { type: JourneyEvent['type'] }) {
+  private push(partial: Partial<SdEvent> & { type: SdEvent['type'] }) {
     const l = this.page!.l;
     this.events.push({ event_id: randomUUID(), session_id: this.id, seq: ++this.seq, ts: new Date(this.t).toISOString(),
       url: this.page!.url, device: this.device, viewport: l.viewport, doc: l.doc, ...partial });
@@ -66,7 +66,7 @@ class SessionBuilder {
 const round = (n: number) => Math.round(n * 10000) / 10000;
 
 /** One shopper. Mirrors scripts/simulate.ts, including the problems on the Payment page. */
-function buildSession(start: number): JourneyEvent[] {
+function buildSession(start: number): SdEvent[] {
   const device: Device = chance(0.6) ? 'mobile' : 'desktop';
   const mobile = device === 'mobile';
   const s = new SessionBuilder(device, start);

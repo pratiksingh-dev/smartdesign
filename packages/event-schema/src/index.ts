@@ -13,7 +13,7 @@ export type EventType =
   | 'rage_click'    // 3+ clicks in under 700 ms on the same spot
   | 'dead_click'    // a click on something that did nothing (reserved, not emitted yet)
   | 'error'         // uncaught JS error
-  | 'custom';       // JourneyMapper.track(name, props)
+  | 'custom';       // SmartDesign.track(name, props)
 
 export interface ElementInfo {
   tag: string;
@@ -21,14 +21,14 @@ export interface ElementInfo {
   text?: string;         // visible label of buttons and links only, max 60 chars
 }
 
-export interface JourneyEvent {
+export interface SdEvent {
   event_id: string;      // uuid, used to drop duplicates
   session_id: string;
   seq: number;           // per-session order
   type: EventType;
   ts: string;            // ISO time on the client
   url: string;           // path + query, never the full origin of a third party
-  screen_key?: string;   // set when the app calls JourneyMapper.screen()
+  screen_key?: string;   // set when the app calls SmartDesign.screen()
   title?: string;
   device: Device;
   viewport: { w: number; h: number };
@@ -50,5 +50,5 @@ export interface IngestBatch {
   project_key: string;
   schema_version: number;
   sdk_version: string;
-  events: JourneyEvent[];
+  events: SdEvent[];
 }

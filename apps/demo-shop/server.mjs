@@ -30,7 +30,7 @@ label{display:block;font-size:14px;color:#555;margin:12px 0 4px}.row{display:fle
 
 const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Demo Shop</title><style>${css}</style>
-<script src="${API}/sdk/jm.js" data-project-key="${KEY}" data-endpoint="${API}" defer></script></head>
+<script src="${API}/sdk/sd.js" data-project-key="${KEY}" data-endpoint="${API}" defer></script></head>
 <body><header><a href="/"><b>Demo Shop</b></a><a href="/search">Search</a><span style="flex:1"></span><a href="/cart">Cart</a></header>
 <main>${body}</main></body></html>`;
 
@@ -70,9 +70,9 @@ const routes = {
       <div class="row"><input id="coupon" placeholder="Enter code"><button class="btn secondary" id="apply" type="button" style="flex:0 0 auto">Apply coupon</button></div>
       <p class="muted">Coupons cannot be combined with other offers. Terms apply.</p></div>
     <div class="card" style="margin-top:12px"><b>Card details</b>
-      <label for="cn">Card number</label><input id="cn" data-jm-mask inputmode="numeric">
-      <div class="row"><div><label for="ex">Expiry</label><input id="ex" data-jm-mask></div><div><label for="cv">CVV</label><input id="cv" data-jm-mask></div></div>
-      <label for="nm">Name on card</label><input id="nm" data-jm-mask>
+      <label for="cn">Card number</label><input id="cn" data-sd-mask inputmode="numeric">
+      <div class="row"><div><label for="ex">Expiry</label><input id="ex" data-sd-mask></div><div><label for="cv">CVV</label><input id="cv" data-sd-mask></div></div>
+      <label for="nm">Name on card</label><input id="nm" data-sd-mask>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"> Save card for next time</label></div>
     <div class="card" style="margin-top:12px"><details><summary id="other">Other payment options: UPI, wallets, net banking</summary><p><button class="btn secondary" id="upi" type="button">Pay with UPI</button></p></details></div>
     <div class="card" style="margin-top:12px"><b>Secure payment</b><p class="muted" style="margin:4px 0 0">Your card details are encrypted. We never store your CVV. 100% purchase protection on every order.</p></div>

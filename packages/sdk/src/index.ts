@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type Device, type ElementInfo, type IngestBatch, type JourneyEvent } from '@jm/event-schema';
+import { SCHEMA_VERSION, type Device, type ElementInfo, type IngestBatch, type SdEvent } from '@smartdesign/event-schema';
 
 const SDK_VERSION = '0.1.0';
 
@@ -41,7 +41,7 @@ function selectorOf(el: Element): string {
 /** Privacy: only labels of buttons and links, never input values or masked areas. */
 function elementInfo(target: Element): ElementInfo {
   const el = (target.closest('button,a,summary,[role=button],input,select,textarea,label') as Element) ?? target;
-  const masked = !!el.closest('[data-jm-mask]');
+  const masked = !!el.closest('[data-sd-mask]');
   const tag = el.tagName.toLowerCase();
   let text: string | undefined;
   if (!masked && (tag === 'button' || tag === 'a' || tag === 'summary' || el.getAttribute('role') === 'button')) {
@@ -55,7 +55,7 @@ function elementInfo(target: Element): ElementInfo {
 
 class Tracker {
   private cfg!: Required<Config>;
-  private queue: JourneyEvent[] = [];
+  private queue: SdEvent[] = [];
   private seq = 0;
   private sessionId = '';
   private screen: { key?: string; started: number; maxScroll: number } | null = null;
@@ -65,7 +65,7 @@ class Tracker {
 
   init(config: Config) {
     if (this.started) return;
-    if (!config?.projectKey || !config?.endpoint) { console.warn('[JourneyMapper] projectKey and endpoint are required'); return; }
+    if (!config?.projectKey || !config?.endpoint) { console.warn('[SmartDesign] projectKey and endpoint are required'); return; }
     this.started = true;
     this.cfg = { flushIntervalMs: 5000, maxBatch: 50, debug: false, ...config, endpoint: config.endpoint.replace(/\/$/, '') };
     this.sessionId = this.restoreSession();
@@ -81,12 +81,12 @@ class Tracker {
       const orig = history[m];
       history[m] = function (this: History, ...args: Parameters<History['pushState']>) {
         const r = orig.apply(this, args);
-        dispatchEvent(new Event('jm:locationchange'));
+        dispatchEvent(new Event('sd:locationchange'));
         return r;
       };
     }
-    addEventListener('popstate', () => dispatchEvent(new Event('jm:locationchange')));
-    addEventListener('jm:locationchange', () => { if (location.pathname + location.search !== this.lastUrl) this.enterScreen(); });
+    addEventListener('popstate', () => dispatchEvent(new Event('sd:locationchange')));
+    addEventListener('sd:locationchange', () => { if (location.pathname + location.search !== this.lastUrl) this.enterScreen(); });
 
     setInterval(() => this.flush(), this.cfg.flushIntervalMs);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => this.enterScreen());
@@ -99,14 +99,14 @@ class Tracker {
     this.enterScreen(key);
   }
 
-  track(name: string, props?: JourneyEvent['props']) {
+  track(name: string, props?: SdEvent['props']) {
     if (!this.started) return;
     this.push({ type: 'custom', name, props });
   }
 
   // ---------------------------------------------------------------
   private restoreSession(): string {
-    const KEY = 'jm_session';
+    const KEY = 'sd_session';
     const IDLE = 30 * 60 * 1000;
     try {
       const raw = sessionStorage.getItem(KEY);
@@ -119,7 +119,7 @@ class Tracker {
   }
 
   private saveSession() {
-    try { sessionStorage.setItem('jm_session', JSON.stringify({ id: this.sessionId, last: Date.now(), seq: this.seq })); } catch { /* ignore */ }
+    try { sessionStorage.setItem('sd_session', JSON.stringify({ id: this.sessionId, last: Date.now(), seq: this.seq })); } catch { /* ignore */ }
   }
 
   private enterScreen(key?: string) {
@@ -164,8 +164,8 @@ class Tracker {
     }
   }
 
-  private push(partial: Partial<JourneyEvent> & { type: JourneyEvent['type'] }) {
-    const ev: JourneyEvent = {
+  private push(partial: Partial<SdEvent> & { type: SdEvent['type'] }) {
+    const ev: SdEvent = {
       event_id: uuid(),
       session_id: this.sessionId,
       seq: ++this.seq,
@@ -179,7 +179,7 @@ class Tracker {
     };
     this.queue.push(ev);
     this.saveSession();
-    if (this.cfg.debug) console.debug('[JourneyMapper]', ev.type, ev);
+    if (this.cfg.debug) console.debug('[SmartDesign]', ev.type, ev);
     if (this.queue.length >= this.cfg.maxBatch) this.flush();
   }
 
@@ -204,11 +204,11 @@ const round = (n: number) => Math.round(n * 10000) / 10000;
 const tracker = new Tracker();
 export const init = (c: Config) => tracker.init(c);
 export const screen = (key: string) => tracker.screenName(key);
-export const track = (name: string, props?: JourneyEvent['props']) => tracker.track(name, props);
+export const track = (name: string, props?: SdEvent['props']) => tracker.track(name, props);
 
-// Script-tag install: <script src=".../jm.js" data-project-key="..." data-endpoint="..."></script>
+// Script-tag install: <script src=".../sd.js" data-project-key="..." data-endpoint="..."></script>
 const tag = document.currentScript as HTMLScriptElement | null;
 if (tag?.dataset.projectKey) {
   init({ projectKey: tag.dataset.projectKey, endpoint: tag.dataset.endpoint || new URL(tag.src).origin, debug: tag.dataset.debug === 'true' });
 }
-(window as unknown as { JourneyMapper: unknown }).JourneyMapper = { init, screen, track };
+(window as unknown as { SmartDesign: unknown }).SmartDesign = { init, screen, track };

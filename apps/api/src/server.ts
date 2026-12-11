@@ -92,6 +92,16 @@ app.get('/api/v1/projects/:id/screens', async (req, reply) => {
   return listScreens(id, days);
 });
 
+app.get('/api/v1/projects/:id/summary', async (req, reply) => {
+  const id = parse(uuid, (req.params as { id: string }).id, reply); if (!id) return;
+  const days = parse(Days, (req.query as { days?: string }).days, reply); if (!days) return;
+  return one(
+    `SELECT count(*)::int AS sessions,
+            count(*) FILTER (WHERE device = 'mobile')::int AS mobile,
+            count(*) FILTER (WHERE device = 'desktop')::int AS desktop
+     FROM sessions WHERE project_id = $1 AND started_at > now() - make_interval(days => $2)`, [id, days]);
+});
+
 app.get('/api/v1/screens/:id', async (req, reply) => {
   const id = parse(uuid, (req.params as { id: string }).id, reply); if (!id) return;
   const qs = req.query as { days?: string; device?: string };
@@ -180,7 +190,7 @@ async function addInsight(projectId: string, i: z.infer<typeof InsightIn>, scree
   let screenId: string | null = i.screen_id ?? null, status = screenId ? 'confirmed' : 'unlinked', reason: string | null = null;
   if (!screenId) {
     const s = suggestScreen(i.text, screens);
-    if (s) { screenId = s.id; status = 'suggested'; reason = `matched words: ${s.matched.join(', ')}`; }
+    if (s) { screenId = s.id; status = 'suggested'; reason = `mentions “${s.matched.join('”, “')}”`; }
   }
   return one('INSERT INTO insights (project_id, kind, source_type, source_label, text, screen_id, link_status, link_reason) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',
     [projectId, kind, i.source_type, i.source_label ?? null, i.text, screenId, status, reason]);

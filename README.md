@@ -1,4 +1,4 @@
-# Journey Mapper
+# SmartDesign
 
 One place where designers see a screen together with its funnel numbers, user behaviour,
 user research, market research and the next design. Then they can measure whether the change worked.
@@ -18,7 +18,7 @@ Your site + SDK ──events──▶ API ──▶ Postgres
 
 | Area | Status |
 |---|---|
-| **Web SDK** (`packages/sdk`, 6 KB) | One script tag. Screen views (including single-page-app navigation), clicks with position, rage clicks, scroll depth, time on screen, JS errors, custom events. Batches over `sendBeacon`. Never records input values; `data-jm-mask` hides element text. |
+| **Web SDK** (`packages/sdk`, 6 KB) | One script tag. Screen views (including single-page-app navigation), clicks with position, rage clicks, scroll depth, time on screen, JS errors, custom events. Batches over `sendBeacon`. Never records input values; `data-sd-mask` hides element text. |
 | **Database** | Postgres. Built in (PGlite) for local use with nothing to install; any Postgres server via `DATABASE_URL`. |
 | **Ingestion API** | `POST /api/v1/ingest`, validated against the shared event schema, drops duplicate events, scoped to a project key that can only write. |
 | **Screens** | URL → screen key (`/product/8812` → `/product/:id`), readable names, automatic mobile and desktop screenshots via headless Chromium. |
@@ -69,12 +69,12 @@ To start over with empty data, stop it and delete `apps/api/data/`.
 Install page in the dashboard, or:
 
 ```html
-<script src="https://YOUR_API/sdk/jm.js" data-project-key="pk_..." data-endpoint="https://YOUR_API" defer></script>
+<script src="https://YOUR_API/sdk/sd.js" data-project-key="pk_..." data-endpoint="https://YOUR_API" defer></script>
 ```
 
 ```js
-JourneyMapper.screen('checkout_payment');               // name a screen explicitly (SPAs)
-JourneyMapper.track('coupon_applied', { valid: false });  // custom event
+SmartDesign.screen('checkout_payment');               // name a screen explicitly (SPAs)
+SmartDesign.track('coupon_applied', { valid: false });  // custom event
 ```
 
 For screenshots, the API must be able to open the site's pages. Pages behind a login aren't captured yet.
@@ -83,7 +83,7 @@ For screenshots, the API must be able to open the site's pages. Pages behind a l
 
 ```
 packages/event-schema   shared event contract (SDK and API)
-packages/sdk            web SDK, built to dist/jm.js
+packages/sdk            web SDK, built to dist/sd.js
 apps/api                Fastify + Postgres: ingestion, analytics, research, screenshots
 apps/dashboard          React + Vite
 apps/demo-shop          fake shop for local testing

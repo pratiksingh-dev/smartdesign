@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SCHEMA_VERSION } from '@jm/event-schema';
+import { SCHEMA_VERSION } from '@smartdesign/event-schema';
 import { pool, one } from './db.ts';
 import { screenKeyFromUrl, screenNameFromKey } from './rules.ts';
 import { enqueueScreenshot } from './screenshots.ts';

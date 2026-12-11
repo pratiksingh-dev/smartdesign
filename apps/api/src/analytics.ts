@@ -16,12 +16,14 @@ export async function listScreens(projectId: string, days: number) {
      dur AS (SELECT screen_id, percentile_cont(0.5) WITHIN GROUP (ORDER BY (payload->>'duration_ms')::int) AS median_ms,
                     avg((payload->>'max_scroll')::float) AS avg_scroll
              FROM win WHERE type = 'screen_leave' GROUP BY 1),
-     ins AS (SELECT screen_id, count(*)::int AS insights FROM insights WHERE project_id = $1 AND link_status = 'confirmed' GROUP BY 1)
+     ins AS (SELECT screen_id, count(*) FILTER (WHERE link_status = 'confirmed')::int AS insights,
+                    count(*) FILTER (WHERE link_status = 'suggested')::int AS suggested
+             FROM insights WHERE project_id = $1 AND screen_id IS NOT NULL GROUP BY 1)
      SELECT s.id, s.screen_key, s.name, s.screenshot_mobile, s.screenshot_desktop, s.screenshot_at,
             COALESCE(v.views, 0) AS views, COALESCE(v.sessions, 0) AS sessions, COALESCE(x.exits, 0) AS exits,
             CASE WHEN COALESCE(v.sessions, 0) = 0 THEN 0 ELSE round(100.0 * COALESCE(x.exits, 0) / v.sessions, 1)::float END AS exit_rate,
             COALESCE(r.rage, 0) AS rage_clicks, round(d.median_ms)::int AS median_ms, round(d.avg_scroll::numeric, 3)::float AS avg_scroll,
-            COALESCE(i.insights, 0) AS insights
+            COALESCE(i.insights, 0) AS insights, COALESCE(i.suggested, 0) AS suggested
      FROM screens s
      LEFT JOIN views v ON v.screen_id = s.id LEFT JOIN exits x ON x.screen_id = s.id
      LEFT JOIN rage r ON r.screen_id = s.id LEFT JOIN dur d ON d.screen_id = s.id LEFT JOIN ins i ON i.screen_id = s.id
