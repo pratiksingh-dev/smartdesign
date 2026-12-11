@@ -35,15 +35,16 @@ export interface Product { id: string; name: string; platforms: Platform[]; role
 export interface Me { user: User; org: { id: string; name: string; role: 'owner' | 'admin' | 'member' } | null; products: Product[]; unread: number }
 export interface FunnelStep { id: string; name: string; users: number; pct: number; dropFromPrev: number }
 export interface Funnel { platform: 'all' | Platform; steps: FunnelStep[]; conversion: number }
-export interface Screen { step_id?: string; platform: Platform; image_file: string | null; figma_url: string | null; updated_at: string }
+export interface Screen { id: string; step_id?: string; platform: Platform; image_file: string | null; figma_url: string | null; title: string | null; position: number; path_id: string | null; updated_at: string }
+export interface Path { id: string; name: string; description: string | null; segment: string | null; position: number; is_default: boolean; step_ids: string[] }
 export interface FlowSummary {
   id: string; name: string; area: string; description: string | null; owner_name: string | null; notes: number; ideas: number; comments: number;
   steps: { id: string; name: string; image: string | null }[]; conversion: number | null; previous: number | null; started: number;
-  worst: { step_id: string; name: string; users: number; next: string; drop: number; platform: Platform | null } | null; has_data: boolean; to: string | null;
+  worst: { step_id: string; name: string; users: number; next: string; drop: number; platform: Platform | null } | null; has_data: boolean; to: string | null; paths: number; path: { id: string; name: string } | null;
 }
 export interface FlowDetail {
   flow: { id: string; product_id: string; name: string; area: string; description: string | null; owner_id: string | null; owner_name: string | null; tableau_view_id: string | null; tableau_mapping: { view_name?: string } | null };
-  role: Role;
+  role: Role; all_steps: { id: string; name: string; position: number; source_label: string | null }[]; paths: Path[]; path: string | null; segments: string[];
   steps: { id: string; name: string; position: number; source_label: string | null; screens: Screen[]; notes?: number; ideas?: number; comments?: number }[];
   anchor: string | null; from: string | null; to: string | null; platforms: Platform[]; funnels: Funnel[]; previous: Funnel | null;
   trend: { day: string; first: number; last: number; conversion: number | null }[];
@@ -61,7 +62,7 @@ export interface Idea {
 }
 export interface StepDetail {
   step: { id: string; flow_id: string; name: string; position: number; product_id: string; flow_name: string };
-  role: Role; flow: { id: string; name: string; product_id: string }; steps: { id: string; name: string }[]; index: number; next: { id: string; name: string } | null;
+  role: Role; flow: { id: string; name: string; product_id: string }; path: { id: string; name: string; segment: string | null } | null; paths: { id: string; name: string }[]; steps: { id: string; name: string }[]; index: number; next: { id: string; name: string } | null;
   per: { platform: 'all' | Platform; users: number; pct: number; reached_from_prev: number | null; to_next: number | null }[];
   from: string | null; to: string | null; screens: Screen[]; notes: Note[]; ideas: Idea[];
 }
@@ -71,8 +72,8 @@ export interface Activity { id: string; summary: string; link: string | null; cr
 export interface Notification { id: string; product_id: string | null; text: string; link: string | null; read_at: string | null; created_at: string }
 export interface CsvPreview { headers: string[]; sample: Record<string, string>[]; total: number; guess: Mapping }
 export type Mapping =
-  | { format: 'long'; step: string; value: string; date?: string | null; platform?: string | null }
-  | { format: 'wide'; steps: string[]; date?: string | null; platform?: string | null };
-export interface ImportResult { rows: number; saved: number; days: number; from: string; to: string; platforms: string[]; unmatched: string[]; skipped_dates: number }
+  | { format: 'long'; step: string; value: string; date?: string | null; platform?: string | null; segment?: string | null }
+  | { format: 'wide'; steps: string[]; date?: string | null; platform?: string | null; segment?: string | null };
+export interface ImportResult { rows: number; saved: number; days: number; from: string; to: string; platforms: string[]; segments?: string[]; unmatched: string[]; skipped_dates: number }
 
 export const can = (role: Role | undefined, min: Role) => ({ viewer: 0, editor: 1, admin: 2 }[role ?? 'viewer'] >= { viewer: 0, editor: 1, admin: 2 }[min]);

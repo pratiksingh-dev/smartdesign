@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, can, type Idea, type Note, type Platform, type StepDetail } from '../api';
 import { useProduct } from '../App';
 import { useLive, useLiveReload, useWhere } from '../live';
@@ -15,15 +15,22 @@ export default function Step() {
   const [d, setD] = useState<StepDetail | null>(null);
   const [err, setErr] = useState('');
   const [platform, setPlatform] = useState<Platform>(product.platforms[0] ?? 'android');
+  const [search] = useSearchParams();
+  const pathId = search.get('path') ?? '';
+  const pq = pathId ? `?path=${pathId}` : '';
   useWhere(d ? `step:${sid}@${d.step.flow_id}` : `step:${sid}`);
 
-  const load = () => api.get<StepDetail>(`/api/v2/steps/${sid}?days=${days}`).then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
-  useEffect(() => { setD(null); load(); }, [sid, days]);
+  const load = () => api.get<StepDetail>(`/api/v2/steps/${sid}?days=${days}${pathId ? `&path=${pathId}` : ''}`).then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { setD(null); load(); }, [sid, days, pathId]);
   useLiveReload([`step:${sid}`, ...(d ? [`flow:${d.step.flow_id}`] : [])], load);
+
+  useEffect(() => { document.querySelector('.stepper a.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [d?.step.id]);
 
   // open on the platform that leaks most here
   useEffect(() => {
     if (!d) return;
+    const has = new Set(d.screens.map((x) => x.platform));
+    if (!has.has(platform) && has.size) setPlatform(product.platforms.find((p) => has.has(p)) ?? platform);
     const worst = d.per.filter((p) => p.platform !== 'all' && p.users && p.to_next !== null).sort((a, b) => (a.to_next ?? 100) - (b.to_next ?? 100))[0];
     if (worst) setPlatform(worst.platform as Platform);
   }, [d?.step.id]);
@@ -40,7 +47,7 @@ export default function Step() {
     <main className="page wide">
       <div className="ph">
         <div>
-          <div className="eyebrow"><Link to={to('/')}>Flows</Link><Icon name="right" size={12} /><Link to={to(`/flows/${d.flow.id}`)}>{d.flow.name}</Link><Icon name="right" size={12} />Step {d.index + 1} of {d.steps.length}</div>
+          <div className="eyebrow"><Link to={to('/')}>Flows</Link><Icon name="right" size={12} /><Link to={to(`/flows/${d.flow.id}${d.path ? `?path=${d.path.id}` : ''}`)}>{d.flow.name}</Link>{d.path && <><Icon name="right" size={12} />{d.path.name}</>}<Icon name="right" size={12} />Step {d.index + 1} of {d.steps.length}</div>
           <h1 className="row" style={{ gap: 12 }}>{d.step.name}<Avatars people={here} size={28} /></h1>
           {leave !== null && d.next && <p className="lede"><b className={sevOf(leave)}>{leave}%</b> of people on this screen never reach <b>{d.next.name}</b>{d.from && <> ({fmtDay(d.from)} – {fmtDay(d.to)})</>}.</p>}
         </div>
@@ -48,7 +55,7 @@ export default function Step() {
       </div>
 
       <nav className="stepper" aria-label="Steps of this flow">
-        {d.steps.map((s, i) => <Link key={s.id} to={to(`/steps/${s.id}`)} className={s.id === sid ? 'on' : ''} aria-current={s.id === sid ? 'page' : undefined}><span className="j-n">{i + 1}</span>{s.name}</Link>)}
+        {d.steps.map((s, i) => <Link key={s.id} to={to(`/steps/${s.id}${d.path ? `?path=${d.path.id}` : ''}`)} className={s.id === sid ? 'on' : ''} aria-current={s.id === sid ? 'page' : undefined}><span className="j-n">{i + 1}</span>{s.name}</Link>)}
       </nav>
 
       <div className="step-layout">
@@ -64,9 +71,43 @@ export default function Step() {
   );
 }
 
+function AddState({ d, platform, onClose, onDone }: { d: StepDetail; platform: Platform; onClose: () => void; onDone: (id: string) => void }) {
+  const [title, setTitle] = useState('');
+  const [onlyPath, setOnlyPath] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('Images can be at most 8 MB'); return; }
+    setBusy(true);
+    try {
+      const r = await api.post<{ id: string }>(`/api/v2/steps/${d.step.id}/screens`, { platform, title: title.trim(), image: await readFile(file, 'dataUrl'), path_id: onlyPath && d.path ? d.path.id : null });
+      toast('Screen added'); onDone(r.id);
+    } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card inset stack" style={{ gap: 10 }}>
+      <b className="sm">Add another screen to “{d.step.name}”</b>
+      <input placeholder="What is it? e.g. PAN mismatch error, OTP sheet" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Screen title" autoFocus />
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setFile(e.target.files?.[0] ?? null)} aria-label="Image" />
+      {d.path && <label className="check xs"><input type="checkbox" checked={onlyPath} onChange={(e) => setOnlyPath(e.target.checked)} /><span>Only on the path “{d.path.name}”</span></label>}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn s" onClick={onClose}>Cancel</button>
+        <button className="btn pri s" disabled={!file || !title.trim() || busy} onClick={save}>{busy ? 'Uploading…' : 'Add screen'}</button>
+      </div>
+    </div>
+  );
+}
+
 function ScreenPanel({ d, platform, setPlatform, editor, onDone }: { d: StepDetail; platform: Platform; setPlatform: (p: Platform) => void; editor: boolean; onDone: () => void }) {
   const { product } = useProduct();
-  const shot = d.screens.find((s) => s.platform === platform);
+  const list = d.screens.filter((s) => s.platform === platform).sort((a, b) => a.position - b.position).filter((s, i) => i === 0 || !s.path_id || s.path_id === d.path?.id);
+  const [pick, setPick] = useState<string | null>(null);
+  useEffect(() => { setPick(null); }, [d.step.id, platform]);
+  const main = list[0];
+  const shot = list.find((s) => s.id === pick) ?? main;
+  const isState = !!shot && shot !== main;
+  const [addingState, setAddingState] = useState(false);
   const [figma, setFigma] = useState(shot?.figma_url ?? '');
   const [busy, setBusy] = useState(false);
   useEffect(() => { setFigma(shot?.figma_url ?? ''); }, [shot?.figma_url, platform]);
@@ -80,6 +121,10 @@ function ScreenPanel({ d, platform, setPlatform, editor, onDone }: { d: StepDeta
   const saveFigma = async () => {
     try { await api.put(`/api/v2/steps/${d.step.id}/screens/${platform}`, { figma_url: figma.trim() || null }); toast(figma.trim() ? 'Figma link saved' : 'Figma link removed'); onDone(); }
     catch (e) { toast((e as Error).message); }
+  };
+  const removeState = async () => {
+    if (!shot || !isState || !confirm(`Remove the screen “${shot.title || 'Untitled state'}”?`)) return;
+    try { await api.del(`/api/v2/screens/${shot.id}`); toast('Screen removed'); setPick(null); onDone(); } catch (e) { toast((e as Error).message); }
   };
   const p = d.per.find((x) => x.platform === platform);
   return (
@@ -103,20 +148,33 @@ function ScreenPanel({ d, platform, setPlatform, editor, onDone }: { d: StepDeta
         )}
       </div>
       <div className="viewer-foot stack" style={{ gap: 8, alignItems: 'stretch' }}>
-        {editor && shot?.image_file && (
+        {(list.length > 1 || (editor && main)) && (
+          <div className="states" aria-label="Screens of this step">
+            {list.map((s, i) => (
+              <button key={s.id} className={s === shot ? 'on' : ''} onClick={() => setPick(s.id)} title={s.title ?? ''}>
+                {s.image_file ? <img src={`/uploads/${s.image_file}`} alt="" /> : <span className="ph-img"><Icon name="image" size={14} /></span>}
+                <span>{i === 0 ? 'Main' : s.title || `State ${i}`}</span>
+              </button>
+            ))}
+            {editor && main && <button className="add" onClick={() => setAddingState(true)}><span className="ph-img"><Icon name="plus" size={16} /></span><span>Add state</span></button>}
+          </div>
+        )}
+        {isState && <div className="row xs t2" style={{ gap: 8 }}><b>{shot!.title || 'Untitled state'}</b><span className="t3">Another screen of this step, such as an error or a sheet</span>{editor && <button className="btn ghost s danger" style={{ marginLeft: 'auto' }} onClick={removeState}><Icon name="trash" size={13} />Remove</button>}</div>}
+        {addingState && <AddState d={d} platform={platform} onClose={() => setAddingState(false)} onDone={(id) => { setAddingState(false); onDone(); setPick(id); }} />}
+        {editor && shot?.image_file && !isState && (
           <label className="btn s" style={{ alignSelf: 'flex-start' }}>
             <input type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => upload(e.target.files?.[0])} />
             <Icon name="upload" size={14} />{busy ? 'Uploading…' : 'Replace screen'}
           </label>
         )}
-        <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+        {!isState && <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
           <Icon name="figma" />
           {editor ? <>
             <input className="grow" placeholder="Link to the Figma frame" value={figma} onChange={(e) => setFigma(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveFigma()} aria-label="Figma link" />
             {figma !== (shot?.figma_url ?? '') && <button className="btn s" onClick={saveFigma}>Save</button>}
           </> : <span className="grow t3 sm">{shot?.figma_url ? 'Figma frame linked' : 'No Figma link'}</span>}
           {shot?.figma_url && <a className="btn s" href={shot.figma_url} target="_blank" rel="noreferrer">Open<Icon name="ext" size={13} /></a>}
-        </div>
+        </div>}
         {shot?.updated_at && <span className="xs t3">Updated {timeAgo(shot.updated_at)}</span>}
       </div>
     </section>

@@ -109,6 +109,7 @@ export default function ImportDialog({ flowId, hasSteps, savedView, onClose, onD
               Saved <b>{result.saved.toLocaleString()}</b> numbers: {result.days} days from {fmtDay(result.from)} to {fmtDay(result.to)}, platforms: {result.platforms.join(', ')}.
               {result.unmatched.length > 0 && <div className="warn" style={{ marginTop: 6 }}>Not imported, because no step has this name: {result.unmatched.slice(0, 8).map((u) => `“${u}”`).join(', ')}. Tick “Add missing steps”, or rename a step to match.</div>}
               {result.skipped_dates > 0 && <div className="warn" style={{ marginTop: 6 }}>{result.skipped_dates} rows had a date that could not be read.</div>}
+              {!!result.segments?.length && <div className="t2" style={{ marginTop: 6 }}>Segments found: {result.segments.join(', ')}. To see one of them on its own, add a path in “Add paths” and pick the segment.</div>}
               {tab === 'tableau' && <div className="t2" style={{ marginTop: 6 }}>Next time, “Sync from Tableau” on the flow fetches this view again with the same columns.</div>}
             </div>
           </div>
@@ -152,13 +153,14 @@ function MappingEditor({ preview, mapping, setMapping, dateFormat, setDateFormat
           <Col label="Users (number)" value={mapping.value} onChange={(v) => setMapping({ ...mapping, value: v ?? h[0] })} />
         </> : (
           <div className="field" style={{ gridColumn: 'span 2' }}>Step columns, in funnel order
-            <div className="chips">{h.filter((c) => c !== mapping.date && c !== mapping.platform).map((c) => (
+            <div className="chips">{h.filter((c) => c !== mapping.date && c !== mapping.platform && c !== mapping.segment).map((c) => (
               <label key={c} className={`chip${mapping.steps.includes(c) ? ' on' : ''}`}><input type="checkbox" checked={mapping.steps.includes(c)} onChange={(e) => setMapping({ ...mapping, steps: e.target.checked ? [...mapping.steps, c] : mapping.steps.filter((x) => x !== c) })} />{c}</label>
             ))}</div>
           </div>
         )}
         <Col label="Date" value={mapping.date} optional="No date column (use today)" onChange={(v) => setMapping({ ...mapping, date: v })} />
         <Col label="Platform" value={mapping.platform} optional="No platform column (all platforms)" onChange={(v) => setMapping({ ...mapping, platform: v })} />
+        <Col label="Segment (optional)" value={mapping.segment ?? null} optional="No segment column (everyone)" onChange={(v) => setMapping({ ...mapping, segment: v })} />
         <label className="field">Dates look like
           <select value={dateFormat} onChange={(e) => setDateFormat(e.target.value as 'auto')}>
             <option value="auto">Detect (2026-03-31, 31 Mar 2026…)</option><option value="dmy">31/03/2026 (day first)</option><option value="mdy">03/31/2026 (month first)</option>

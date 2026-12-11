@@ -20,7 +20,8 @@
     "seed:research": "tsx scripts/seed-research.ts",
     "migrate": "npm run migrate -w @smartdesign/api",
     "typecheck": "tsc -p packages/sdk && tsc -p apps/api && tsc -p apps/dashboard && tsc -p .",
-    "test": "npm test -w @smartdesign/api"
+    "test": "npm test -w @smartdesign/api",
+    "import:journeys": "tsx scripts/import-journeys.ts"
   },
   "devDependencies": {
     "tsx": "^4.19.2",

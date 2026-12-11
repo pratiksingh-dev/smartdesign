@@ -104,7 +104,7 @@ function FlowCard({ f, viewers, showArea }: { f: FlowSummary; viewers: { id: str
           <div>
             {showArea && <div className="area" style={{ fontSize: 11 }}>{f.area}</div>}
             <div className="fc-name">{f.name}</div>
-            <div className="xs t3">{f.steps.length} steps{f.owner_name ? ` · ${f.owner_name}` : ''}</div>
+            <div className="xs t3">{f.steps.length} steps{f.paths > 1 ? ` · ${f.paths} paths` : ""}{f.owner_name ? ` · ${f.owner_name}` : ''}</div>
           </div>
           {f.conversion !== null ? (
             <div style={{ textAlign: 'right' }}>

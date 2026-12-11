@@ -60,6 +60,23 @@ async function stepCtx(req: FastifyRequest, stepId: string, min: 'viewer' | 'edi
 const stepsOf = (flowId: string) => q<{ id: string; name: string; position: number; source_label: string | null }>(
   'SELECT id, name, position, source_label FROM flow_steps WHERE flow_id = $1 ORDER BY position', [flowId]);
 
+interface PathRow { id: string; name: string; description: string | null; segment: string | null; position: number; is_default: boolean; step_ids: string[] }
+const pathsOf = (flowId: string) => q<PathRow>(
+  `SELECT p.id, p.name, p.description, p.segment, p.position, p.is_default,
+          coalesce(array_agg(ps.step_id::text) FILTER (WHERE ps.step_id IS NOT NULL), '{}') AS step_ids
+   FROM flow_paths p LEFT JOIN path_steps ps ON ps.path_id = p.id WHERE p.flow_id = $1
+   GROUP BY p.id ORDER BY p.position, p.created_at`, [flowId]);
+
+/** The flow's steps as seen on one path: the asked path, else the default path, else all steps. */
+async function resolvePath(flowId: string, pathId?: string | null) {
+  const all = await stepsOf(flowId);
+  const paths = await pathsOf(flowId);
+  const path = paths.find((p) => p.id === pathId) ?? paths.find((p) => p.is_default) ?? paths[0] ?? null;
+  const steps = path ? all.filter((s) => path.step_ids.includes(s.id)) : all;
+  return { all, paths, path, steps };
+}
+const SCREEN_COLS = 'id, step_id, platform, image_file, figma_url, title, position, path_id, updated_at';
+
 function saveImage(dataUrl: string): string {
   const m = dataUrl.match(/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/);
   if (!m) throw new HttpError(400, 'Upload a PNG, JPG, WebP or GIF image.');
@@ -260,10 +277,10 @@ export async function registerV2(app: FastifyInstance) {
               (SELECT count(*)::int FROM comments c WHERE c.target_type = 'flow' AND c.target_id = f.id AND c.resolved_at IS NULL AND c.parent_id IS NULL) AS comments
        FROM flows f LEFT JOIN users u ON u.id = f.owner_id WHERE f.product_id = $1 ORDER BY f.area, f.created_at`, [P(req).pid]);
     return Promise.all(flows.map(async (f) => {
-      const steps = await stepsOf(f.id);
+      const { steps, path, paths } = await resolvePath(f.id);
       const shots = await q<{ step_id: string; platform: string; image_file: string | null }>(
-        'SELECT step_id, platform, image_file FROM step_screens WHERE step_id = ANY($1::uuid[]) AND image_file IS NOT NULL', [steps.map((s) => s.id)]);
-      const fx = await flowFunnels(f.id, days, steps);
+        'SELECT step_id, platform, image_file FROM step_screens WHERE step_id = ANY($1::uuid[]) AND image_file IS NOT NULL ORDER BY position', [steps.map((s) => s.id)]);
+      const fx = await flowFunnels(f.id, days, steps, path?.segment ?? null);
       const fun = fx.funnels.find((x) => x.platform === platform) ?? null;
       const worst = fun?.steps.slice(1).reduce<null | (typeof fun.steps)[number]>((a, s) => (!a || s.dropFromPrev > a.dropFromPrev ? s : a), null) ?? null;
       const worstIdx = worst ? fun!.steps.indexOf(worst) : -1;
@@ -273,7 +290,7 @@ export async function registerV2(app: FastifyInstance) {
         conversion: fun?.conversion ?? null, previous: platform === 'all' ? fx.previous?.conversion ?? null : null, started: fun?.steps[0]?.users ?? 0,
         // "worst" names the screen people leave from: of those who reach it, drop% never reach the next step
         worst: worst && worst.dropFromPrev > 0 ? { step_id: fun!.steps[worstIdx - 1].id, name: fun!.steps[worstIdx - 1].name, users: fun!.steps[worstIdx - 1].users, next: worst.name, drop: worst.dropFromPrev, platform: worstPlatform?.p ?? null } : null,
-        has_data: !!fx.anchor, to: fx.to,
+        has_data: !!fx.anchor, to: fx.to, paths: paths.length, path: path ? { id: path.id, name: path.name } : null,
       };
     }));
   });
@@ -292,19 +309,20 @@ export async function registerV2(app: FastifyInstance) {
     const { flow, role } = await flowCtx(req, P(req).fid);
     const days = parse(Days, Q(req).days), platform = parse(PlatformFilter, Q(req).platform);
     const detail = await one('SELECT f.*, u.name AS owner_name FROM flows f LEFT JOIN users u ON u.id = f.owner_id WHERE f.id = $1', [flow.id]);
-    const steps = await stepsOf(flow.id);
-    const screens = await q('SELECT step_id, platform, image_file, figma_url, updated_at FROM step_screens WHERE step_id = ANY($1::uuid[])', [steps.map((s) => s.id)]);
+    const { all, paths, path, steps } = await resolvePath(flow.id, Q(req).path);
+    const screens = await q(`SELECT ${SCREEN_COLS} FROM step_screens WHERE step_id = ANY($1::uuid[]) AND (path_id IS NULL OR path_id = $2::uuid) ORDER BY position`, [steps.map((s) => s.id), path?.id ?? null]);
     const counts = await q<{ step_id: string; notes: number; ideas: number; comments: number }>(
       `SELECT s.id AS step_id,
               (SELECT count(*)::int FROM notes n WHERE n.step_id = s.id AND n.status = 'confirmed') AS notes,
               (SELECT count(*)::int FROM ideas i WHERE i.step_id = s.id) AS ideas,
               (SELECT count(*)::int FROM comments c WHERE c.target_type = 'step' AND c.target_id = s.id AND c.resolved_at IS NULL AND c.parent_id IS NULL) AS comments
        FROM flow_steps s WHERE s.flow_id = $1`, [flow.id]);
-    const fx = await flowFunnels(flow.id, days, steps);
-    const trend = await flowTrend(flow.id, days, steps, platform);
+    const fx = await flowFunnels(flow.id, days, steps, path?.segment ?? null);
+    const trend = await flowTrend(flow.id, days, steps, platform, path?.segment ?? null);
     const imports = await q('SELECT i.source, i.label, i.rows, i.created_at, u.name AS by FROM imports i LEFT JOIN users u ON u.id = i.created_by WHERE i.flow_id = $1 ORDER BY i.created_at DESC LIMIT 5', [flow.id]);
     const shipped = await q(`SELECT i.id, i.statement, i.shipped_at, s.name AS step FROM ideas i JOIN flow_steps s ON s.id = i.step_id WHERE s.flow_id = $1 AND i.status = 'shipped' ORDER BY i.shipped_at`, [flow.id]);
-    return { flow: detail, role, steps: steps.map((s) => ({ ...s, screens: screens.filter((x) => (x as { step_id: string }).step_id === s.id), ...counts.find((c) => c.step_id === s.id) })), ...fx, trend, imports, shipped };
+    const segs = await q<{ segment: string }>(`SELECT DISTINCT segment FROM step_metrics WHERE step_id = ANY($1::uuid[]) AND segment <> '' ORDER BY 1`, [all.map((s) => s.id)]);
+    return { flow: detail, role, all_steps: all, paths, path: path?.id ?? null, segments: segs.map((x) => x.segment), steps: steps.map((s) => ({ ...s, screens: screens.filter((x) => (x as { step_id: string }).step_id === s.id), ...counts.find((c) => c.step_id === s.id) })), ...fx, trend, imports, shipped };
   });
 
   app.patch('/api/v2/flows/:fid', async (req) => {
@@ -329,14 +347,20 @@ export async function registerV2(app: FastifyInstance) {
   /** Replace the funnel's steps: existing ids are kept (with their data), missing ones deleted, new ones added. */
   app.put('/api/v2/flows/:fid/steps', async (req) => {
     const { flow, user } = await flowCtx(req, P(req).fid, 'editor');
-    const b = parse(z.object({ steps: z.array(z.object({ id: id.optional(), name: z.string().trim().min(1).max(120), source_label: z.string().trim().max(200).nullable().optional() })).max(30) }), req.body);
+    const b = parse(z.object({ steps: z.array(z.object({ id: id.optional(), name: z.string().trim().min(1).max(120), source_label: z.string().trim().max(200).nullable().optional() })).max(300), path_id: id.optional() }), req.body);
+    const paths = await pathsOf(flow.id);
+    // new steps join the path being edited (or the default path), so they do not disappear from view
+    const target = paths.find((p) => p.id === b.path_id) ?? paths.find((p) => p.is_default) ?? null;
     const current = await stepsOf(flow.id);
     const keep = new Set(b.steps.map((s) => s.id).filter(Boolean));
     await pool.tx(async (t) => {
       for (const s of current) if (!keep.has(s.id)) await t.query('DELETE FROM flow_steps WHERE id = $1', [s.id]);
       for (const [i, s] of b.steps.entries()) {
         if (s.id && current.some((c) => c.id === s.id)) await t.query('UPDATE flow_steps SET position = $2, name = $3, source_label = $4 WHERE id = $1', [s.id, i, s.name, s.source_label || null]);
-        else await t.query('INSERT INTO flow_steps (flow_id, position, name, source_label) VALUES ($1, $2, $3, $4)', [flow.id, i, s.name, s.source_label || null]);
+        else {
+          const r = await t.query<{ id: string }>('INSERT INTO flow_steps (flow_id, position, name, source_label) VALUES ($1, $2, $3, $4) RETURNING id', [flow.id, i, s.name, s.source_label || null]);
+          if (target) await t.query('INSERT INTO path_steps (path_id, step_id) VALUES ($1, $2)', [target.id, r.rows[0].id]);
+        }
       }
     });
     await activity(flow.product_id, user, `changed the funnel steps of ${flow.name}`, `/flows/${flow.id}`);
@@ -353,8 +377,8 @@ export async function registerV2(app: FastifyInstance) {
   });
 
   const MappingSchema = z.union([
-    z.object({ format: z.literal('long'), step: z.string(), value: z.string(), date: z.string().nullable().optional(), platform: z.string().nullable().optional() }),
-    z.object({ format: z.literal('wide'), steps: z.array(z.string()).min(1), date: z.string().nullable().optional(), platform: z.string().nullable().optional() }),
+    z.object({ format: z.literal('long'), step: z.string(), value: z.string(), date: z.string().nullable().optional(), platform: z.string().nullable().optional(), segment: z.string().nullable().optional() }),
+    z.object({ format: z.literal('wide'), steps: z.array(z.string()).min(1), date: z.string().nullable().optional(), platform: z.string().nullable().optional(), segment: z.string().nullable().optional() }),
   ]);
   const ImportOpts = { mapping: MappingSchema, date_format: z.enum(['auto', 'dmy', 'mdy']).default('auto'), create_steps: z.boolean().default(false) };
 
@@ -443,15 +467,19 @@ export async function registerV2(app: FastifyInstance) {
   app.get('/api/v2/steps/:sid', async (req) => {
     const { step, role } = await stepCtx(req, P(req).sid);
     const days = parse(Days, Q(req).days);
-    const steps = await stepsOf(step.flow_id);
+    const rp = await resolvePath(step.flow_id, Q(req).path);
+    // a step that is not on the asked path is shown with the flow's full step list
+    const onPath = rp.steps.some((s) => s.id === step.id);
+    const steps = onPath ? rp.steps : rp.all;
+    const path = onPath ? rp.path : null, seg = path?.segment ?? null;
     const i = steps.findIndex((s) => s.id === step.id);
     const next = steps[i + 1] ?? null, prev = steps[i - 1] ?? null;
-    const fx = await flowFunnels(step.flow_id, days, steps);
+    const fx = await flowFunnels(step.flow_id, days, steps, seg);
     const per = fx.funnels.map((f) => {
       const me = f.steps[i], nx = next ? f.steps[i + 1] : null;
       return { platform: f.platform, users: me?.users ?? 0, pct: me?.pct ?? 0, reached_from_prev: prev ? 100 - (me?.dropFromPrev ?? 0) : null, to_next: nx && me?.users ? Math.round((1000 * nx.users) / me.users) / 10 : null };
     });
-    const screens = await q('SELECT platform, image_file, figma_url, updated_at FROM step_screens WHERE step_id = $1', [step.id]);
+    const screens = await q(`SELECT ${SCREEN_COLS} FROM step_screens WHERE step_id = $1 ORDER BY platform, position, updated_at`, [step.id]);
     const notes = await q(`SELECT n.*, u.name AS author FROM notes n LEFT JOIN users u ON u.id = n.created_by WHERE n.step_id = $1 AND n.status <> 'unlinked' ORDER BY n.status DESC, n.created_at DESC`, [step.id]);
     const ideas = await q<{ id: string; status: string; shipped_at: string | null }>('SELECT i.*, u.name AS author FROM ideas i LEFT JOIN users u ON u.id = i.created_by WHERE i.step_id = $1 ORDER BY i.created_at DESC', [step.id]);
     const measured = await Promise.all(ideas.map(async (h) => {
@@ -459,14 +487,15 @@ export async function registerV2(app: FastifyInstance) {
       const d = new Date(h.shipped_at).toISOString().slice(0, 10);
       const by_platform = await Promise.all(['all', 'android', 'ios', 'web'].map(async (p) => ({
         platform: p,
-        before: await stepConversion(step.id, next.id, addDays(d, -14), addDays(d, -1), p),
-        after: await stepConversion(step.id, next.id, d, addDays(d, 13), p),
+        before: await stepConversion(step.id, next.id, addDays(d, -14), addDays(d, -1), p, seg),
+        after: await stepConversion(step.id, next.id, d, addDays(d, 13), p, seg),
       })));
       const days_after = Math.max(0, Math.min(14, Math.round((Date.now() - new Date(d).getTime()) / 864e5)));
       return { ...h, measurement: { window_days: 14, days_after, next: next.name, before: by_platform[0].before, after: by_platform[0].after, by_platform: by_platform.filter((x) => x.before || x.after) } };
     }));
     const flow = await one('SELECT id, name, product_id FROM flows WHERE id = $1', [step.flow_id]);
-    return { step, role, flow, steps: steps.map((s) => ({ id: s.id, name: s.name })), index: i, next, per, from: fx.from, to: fx.to, screens, notes, ideas: measured };
+    const paths = rp.paths.filter((p) => p.step_ids.includes(step.id)).map((p) => ({ id: p.id, name: p.name }));
+    return { step, role, flow, path: path ? { id: path.id, name: path.name, segment: path.segment } : null, paths, steps: steps.map((s) => ({ id: s.id, name: s.name })), index: i, next, per, from: fx.from, to: fx.to, screens, notes, ideas: measured };
   });
 
   app.patch('/api/v2/steps/:sid', async (req) => {
@@ -481,16 +510,107 @@ export async function registerV2(app: FastifyInstance) {
   app.put('/api/v2/steps/:sid/screens/:platform', async (req) => {
     const { step, user } = await stepCtx(req, P(req).sid, 'editor');
     const platform = parse(Platform, P(req).platform);
-    const b = parse(z.object({ image: z.string().optional(), figma_url: figmaUrl.nullable().optional() }), req.body);
+    const b = parse(z.object({ image: z.string().optional(), figma_url: figmaUrl.nullable().optional(), title: z.string().trim().max(160).optional() }), req.body);
     const file = b.image ? saveImage(b.image) : null;
-    await q(`INSERT INTO step_screens (step_id, platform, image_file, figma_url, updated_at) VALUES ($1, $2, $3, $4, now())
-             ON CONFLICT (step_id, platform) DO UPDATE SET image_file = coalesce($3, step_screens.image_file),
-               figma_url = CASE WHEN $5 THEN $4 ELSE step_screens.figma_url END, updated_at = now()`,
-      [step.id, platform, file, b.figma_url ?? null, b.figma_url !== undefined]);
+    // the main screen of a platform is the one with the lowest position
+    const main = await one<{ id: string }>('SELECT id FROM step_screens WHERE step_id = $1 AND platform = $2 ORDER BY position, updated_at LIMIT 1', [step.id, platform]);
+    if (main) await q(`UPDATE step_screens SET image_file = coalesce($2, image_file), figma_url = CASE WHEN $4 THEN $3 ELSE figma_url END,
+                         title = coalesce($5, title), updated_at = now() WHERE id = $1`, [main.id, file, b.figma_url ?? null, b.figma_url !== undefined, b.title ?? null]);
+    else await q('INSERT INTO step_screens (step_id, platform, image_file, figma_url, title, position) VALUES ($1, $2, $3, $4, $5, 0)', [step.id, platform, file, b.figma_url ?? null, b.title ?? null]);
     await activity(step.product_id, user, `${file ? 'uploaded a screen' : 'linked a Figma frame'} for ${step.name} (${platform})`, `/steps/${step.id}`);
     changed(step.product_id, `step:${step.id}`, user.id); changed(step.product_id, `flow:${step.flow_id}`, user.id);
     return { ok: true };
   });
+  /** Another screen of a step: an error state, a sheet, or the screen one path shows. */
+  app.post('/api/v2/steps/:sid/screens', async (req) => {
+    const { step, user } = await stepCtx(req, P(req).sid, 'editor');
+    const b = parse(z.object({ platform: Platform, image: z.string().optional(), figma_url: figmaUrl.optional(), title: z.string().trim().min(1).max(160), path_id: id.nullable().optional() }), req.body);
+    if (!b.image && !b.figma_url) throw new HttpError(400, 'Add an image or a Figma link.');
+    if (b.path_id && !(await one('SELECT 1 FROM flow_paths WHERE id = $1 AND flow_id = $2', [b.path_id, step.flow_id]))) throw new HttpError(400, 'path_id: not a path of this flow');
+    const file = b.image ? saveImage(b.image) : null;
+    const pos = await one<{ n: number }>('SELECT coalesce(max(position) + 1, 0)::int AS n FROM step_screens WHERE step_id = $1 AND platform = $2', [step.id, b.platform]);
+    const row = await one(`INSERT INTO step_screens (step_id, platform, image_file, figma_url, title, position, path_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${SCREEN_COLS}`,
+      [step.id, b.platform, file, b.figma_url ?? null, b.title, pos!.n, b.path_id ?? null]);
+    await activity(step.product_id, user, `added the screen “${b.title}” to ${step.name}`, `/steps/${step.id}`);
+    changed(step.product_id, `step:${step.id}`, user.id); changed(step.product_id, `flow:${step.flow_id}`, user.id);
+    return row;
+  });
+  const screenCtx = async (req: FastifyRequest, screenId: string) => {
+    const sc = await one<{ id: string; step_id: string }>('SELECT id, step_id FROM step_screens WHERE id = $1', [parse(id, screenId)]);
+    if (!sc) throw new HttpError(404, 'Screen not found');
+    return { sc, ...(await stepCtx(req, sc.step_id, 'editor')) };
+  };
+  app.patch('/api/v2/screens/:id', async (req) => {
+    const { sc, step, user } = await screenCtx(req, P(req).id);
+    const b = parse(z.object({ title: z.string().trim().max(160).nullable().optional(), path_id: id.nullable().optional(), position: z.number().int().min(0).max(1000).optional() }), req.body);
+    await q(`UPDATE step_screens SET title = CASE WHEN $2 THEN $3 ELSE title END, path_id = CASE WHEN $4 THEN $5::uuid ELSE path_id END,
+             position = coalesce($6, position), updated_at = now() WHERE id = $1`,
+      [sc.id, b.title !== undefined, b.title ?? null, b.path_id !== undefined, b.path_id ?? null, b.position ?? null]);
+    changed(step.product_id, `step:${step.id}`, user.id); changed(step.product_id, `flow:${step.flow_id}`, user.id);
+    return { ok: true };
+  });
+  app.delete('/api/v2/screens/:id', async (req, reply) => {
+    const { sc, step, user } = await screenCtx(req, P(req).id);
+    await q('DELETE FROM step_screens WHERE id = $1', [sc.id]);
+    changed(step.product_id, `step:${step.id}`, user.id); changed(step.product_id, `flow:${step.flow_id}`, user.id);
+    return reply.code(204).send();
+  });
+
+  /* ---- Paths ---- */
+
+  const PathIn = z.object({
+    name: z.string().trim().min(1).max(120), description: z.string().trim().max(1000).nullable().optional(),
+    segment: z.string().trim().max(200).nullable().optional(), step_ids: z.array(id).max(300).optional(), is_default: z.boolean().optional(),
+  });
+  async function savePathSteps(t: { query: (s: string, p?: unknown[]) => Promise<unknown> }, flowId: string, pathId: string, stepIds: string[]) {
+    await t.query('DELETE FROM path_steps WHERE path_id = $1', [pathId]);
+    if (stepIds.length) await t.query('INSERT INTO path_steps (path_id, step_id) SELECT $1, s.id FROM flow_steps s WHERE s.flow_id = $2 AND s.id = ANY($3::uuid[])', [pathId, flowId, stepIds]);
+  }
+  app.post('/api/v2/flows/:fid/paths', async (req) => {
+    const { flow, user } = await flowCtx(req, P(req).fid, 'editor');
+    const b = parse(PathIn, req.body);
+    const existing = await pathsOf(flow.id);
+    const stepIds = b.step_ids ?? (await stepsOf(flow.id)).map((s) => s.id);
+    const isDefault = b.is_default ?? existing.length === 0;
+    const row = await pool.tx(async (t) => {
+      if (isDefault) await t.query('UPDATE flow_paths SET is_default = false WHERE flow_id = $1', [flow.id]);
+      const r = await t.query<{ id: string }>('INSERT INTO flow_paths (flow_id, name, description, segment, position, is_default) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+        [flow.id, b.name, b.description ?? null, b.segment || null, existing.length, isDefault]);
+      await savePathSteps(t, flow.id, r.rows[0].id, stepIds);
+      return r.rows[0];
+    });
+    await activity(flow.product_id, user, `added the path ${b.name} to ${flow.name}`, `/flows/${flow.id}`);
+    changed(flow.product_id, `flow:${flow.id}`, user.id); changed(flow.product_id, 'flows');
+    return row;
+  });
+  const pathCtx = async (req: FastifyRequest, pathId: string) => {
+    const p = await one<{ id: string; flow_id: string; name: string }>('SELECT id, flow_id, name FROM flow_paths WHERE id = $1', [parse(id, pathId)]);
+    if (!p) throw new HttpError(404, 'Path not found');
+    return { p, ...(await flowCtx(req, p.flow_id, 'editor')) };
+  };
+  app.patch('/api/v2/paths/:id', async (req) => {
+    const { p, flow, user } = await pathCtx(req, P(req).id);
+    const b = parse(PathIn.partial(), req.body);
+    await pool.tx(async (t) => {
+      if (b.is_default) await t.query('UPDATE flow_paths SET is_default = false WHERE flow_id = $1', [flow.id]);
+      await t.query(`UPDATE flow_paths SET name = coalesce($2, name), description = CASE WHEN $3 THEN $4 ELSE description END,
+                     segment = CASE WHEN $5 THEN $6 ELSE segment END, is_default = coalesce($7, is_default) WHERE id = $1`,
+        [p.id, b.name ?? null, b.description !== undefined, b.description ?? null, b.segment !== undefined, b.segment || null, b.is_default ?? null]);
+      if (b.step_ids) await savePathSteps(t, flow.id, p.id, b.step_ids);
+    });
+    changed(flow.product_id, `flow:${flow.id}`, user.id); changed(flow.product_id, 'flows');
+    return { ok: true };
+  });
+  app.delete('/api/v2/paths/:id', async (req, reply) => {
+    const { p, flow, user } = await pathCtx(req, P(req).id);
+    await q('DELETE FROM flow_paths WHERE id = $1', [p.id]);
+    const left = await pathsOf(flow.id);
+    if (left.length && !left.some((x) => x.is_default)) await q('UPDATE flow_paths SET is_default = true WHERE id = $1', [left[0].id]);
+    await activity(flow.product_id, user, `removed the path ${p.name} from ${flow.name}`, `/flows/${flow.id}`);
+    changed(flow.product_id, `flow:${flow.id}`, user.id); changed(flow.product_id, 'flows');
+    return reply.code(204).send();
+  });
+
   app.delete('/api/v2/steps/:sid/screens/:platform', async (req, reply) => {
     const { step, user } = await stepCtx(req, P(req).sid, 'editor');
     await q('DELETE FROM step_screens WHERE step_id = $1 AND platform = $2', [step.id, parse(Platform, P(req).platform)]);
