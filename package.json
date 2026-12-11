@@ -1,0 +1,22 @@
+{
+  "name": "journey-mapper",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "build:sdk": "npm run build -w @jm/sdk",
+    "migrate": "npm run migrate -w @jm/api",
+    "dev:api": "npm run dev -w @jm/api",
+    "dev:dashboard": "npm run dev -w @jm/dashboard",
+    "dev:shop": "npm run dev -w @jm/demo-shop",
+    "simulate": "tsx scripts/simulate.ts",
+    "seed:research": "tsx scripts/seed-research.ts",
+    "typecheck": "tsc -p packages/sdk && tsc -p apps/api && tsc -p apps/dashboard",
+    "test": "npm test -w @jm/api"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

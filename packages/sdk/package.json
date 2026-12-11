@@ -1,0 +1,11 @@
+{
+  "name": "@jm/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --minify --format=iife --global-name=JourneyMapperSDK --target=es2018 --outfile=dist/jm.js"
+  },
+  "dependencies": { "@jm/event-schema": "0.1.0" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}
